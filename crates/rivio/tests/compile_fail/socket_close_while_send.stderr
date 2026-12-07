@@ -1,0 +1,13 @@
+error[E0432]: unresolved import `rivio::net::Socket`
+ --> tests/compile_fail/socket_close_while_send.rs:4:5
+  |
+4 | use rivio::net::Socket;
+  |     ^^^^^^^^^^^^------
+  |                 |
+  |                 no `Socket` in `net`
+  |
+help: a similar name exists in the module (notice the capitalization)
+  |
+4 - use rivio::net::Socket;
+4 + use rivio::net::socket;
+  |

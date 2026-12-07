@@ -1,0 +1,5 @@
+error: unknown attribute: expected `before`, `before_pool`, `num_threads`, `thread_name`, `pin_to_cores`, or `shared_sqpoll`
+ --> tests/compile_fail/pool_unknown_attribute.rs:4:15
+  |
+4 | #[rivio::pool(unknown = 42)]
+  |               ^^^^^^^

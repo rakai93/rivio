@@ -1,0 +1,15 @@
+[package]
+name = "rivio-kernel-cfg"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Kernel version detection and cfg flag emission for the rivio ecosystem"
+repository = "https://github.com/rakai93/rivio"
+
+rust-version.workspace = true
+
+[dependencies]
+version-compare = { version = "0.2", default-features = false }
+
+[lints]
+workspace = true

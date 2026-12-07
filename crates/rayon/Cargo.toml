@@ -1,0 +1,32 @@
+[package]
+name = "rivio-rayon"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Rayon threadpool integration for offloading CPU-bound work in a rivio runtime"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["async", "rayon"]
+
+rust-version.workspace = true
+
+[dependencies]
+rivio = { path = "../rivio", version = "0.1", default-features = false }
+rayon = { version = "1", default-features = false }
+static_assertions = { version = "1", default-features = false }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+
+[dev-dependencies]
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["macros"] }
+rayon = { version = "1", default-features = false }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "std", "fmt", "ansi"] }
+
+[package.metadata.cargo-machete]
+ignored = [
+    # Required by test-log for subscriber initialization
+    "tracing-subscriber",
+]
+
+[lints]
+workspace = true

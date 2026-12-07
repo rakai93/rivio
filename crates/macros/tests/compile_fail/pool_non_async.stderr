@@ -1,0 +1,5 @@
+error: `#[rivio::pool]` can only be applied to async functions
+ --> tests/compile_fail/pool_non_async.rs:5:1
+  |
+5 | fn not_async() {}
+  | ^^

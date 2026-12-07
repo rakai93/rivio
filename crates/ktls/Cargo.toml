@@ -1,0 +1,44 @@
+[package]
+name = "rivio-ktls"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "TLS via rustls with kTLS (kernel TLS) offload using rivio"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async", "ktls"]
+
+rust-version.workspace = true
+
+# Try to mimic rustls's features
+[features]
+default = ["aws_lc_rs"]
+aws_lc_rs = ["rustls/aws_lc_rs"]
+ring = ["rustls/ring"]
+
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["std"] }
+derive_more = { version = "2", default-features = false, features = ["debug"] }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std", "io", "sink"] }
+ktls-sys = { version = "1", default-features = false }
+libc = { version = "0.2", default-features = false }
+pin-project = { version = "1", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["logging", "std", "tls12"] }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+
+[dev-dependencies]
+test-log = { version = "0.2.19", default-features = false, features = ["color", "trace"] }
+
+[build-dependencies]
+rivio-kernel-cfg = { path = "../kernel-cfg", version = "0.1", default-features = false }
+
+[package.metadata.cargo-machete]
+ignored = [
+    # False positive, used in build.rs
+    "rivio-kernel-cfg",
+]
+
+[lints]
+workspace = true

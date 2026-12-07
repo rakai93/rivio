@@ -1,0 +1,90 @@
+name: Bug Report
+description: Report incorrect or unexpected behavior
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please fill out the sections below so we can reproduce and fix the issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A brief description of the bug.
+      placeholder: "`TcpStream::read` returns an error when the buffer is exactly 4096 bytes."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal code or steps to trigger the bug. The more isolated, the faster we can fix it.
+      placeholder: |
+        ```rust
+        use rivio::net::TcpStream;
+
+        let executor = Executor::new();
+        executor.block_on(async {
+            let stream = TcpStream::connect("127.0.0.1:8080").await?;
+            let mut buf = vec![0u8; 4096];
+            stream.read(&mut buf).await?; // <-- panics here
+        });
+        ```
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: What should happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: Actual Behavior
+      description: What happens instead? Include error messages, panics, or backtraces if available.
+      placeholder: |
+        ```
+        thread 'main' panicked at 'index out of bounds: the len is 4096 but the index is 4096'
+        ```
+    validations:
+      required: true
+
+  - type: dropdown
+    id: crate
+    attributes:
+      label: Affected Crate
+      description: Which crate is the bug in?
+      options:
+        - uring-safe
+        - rivio
+        - rivio-http
+        - rivio-ktls
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: System details that may be relevant.
+      placeholder: |
+        - OS/Kernel: Linux 6.4
+        - Rust toolchain: stable 1.78
+        - rivio version/commit: v0.3.0 / abc1234
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Anything else — workarounds you found, related issues, frequency of occurrence, etc.
+    validations:
+      required: false

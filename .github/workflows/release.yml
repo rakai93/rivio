@@ -1,0 +1,21 @@
+name: Release to crates.io
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write  # Required for OIDC token exchange
+
+jobs:
+  release:
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    environment: release
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - uses: rust-lang/crates-io-auth-action@v1
+      id: auth
+    - name: Run cargo publish
+      run: cargo publish --workspace --features full
+      env:
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

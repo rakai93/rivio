@@ -1,0 +1,26 @@
+[package]
+name = "rivio-codec"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Codec framework for zero-copy parsing using rivio"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async", "codec"]
+
+rust-version.workspace = true
+
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["std"] }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+memchr = { version = "2", default-features = false, features = ["std"] }
+pin-project = { version = "1", default-features = false }
+
+[dev-dependencies]
+rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["testing"] }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

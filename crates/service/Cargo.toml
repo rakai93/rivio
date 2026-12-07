@@ -1,0 +1,49 @@
+[package]
+name = "rivio-service"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Composable service and middleware framework for rivio applications"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async"]
+
+rust-version.workspace = true
+
+[features]
+default = []
+full = [
+    "concurrency-limit",
+    "timeout",
+    "spawn",
+    "load-shed",
+    "filter",
+    "rate-limit",
+    "retry",
+]
+testing = ["rivio/testing"]
+
+concurrency-limit = ["rivio/sync"]
+timeout = []
+spawn = []
+load-shed = []
+filter = []
+rate-limit = ["rivio/sync"]
+retry = []
+
+[dependencies]
+rivio = { path = "../rivio", version = "0.1", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["async-await"] }
+pin-project = { version = "1", default-features = false }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+
+[dev-dependencies]
+rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["full", "macros", "testing"] }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "std", "fmt", "ansi"] }
+
+[package.metadata.cargo-machete]
+ignored = ["tracing-subscriber"]
+
+[lints]
+workspace = true

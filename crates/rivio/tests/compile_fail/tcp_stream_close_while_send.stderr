@@ -1,0 +1,11 @@
+error[E0505]: cannot move out of `stream` because it is borrowed
+  --> tests/compile_fail/tcp_stream_close_while_send.rs:9:5
+   |
+ 7 | fn close_tcp_stream_while_send_pending(stream: TcpStream) {
+   |                                        ------ binding `stream` declared here
+ 8 |     let future = stream.send(using_buf(rivio::uring::memory::cursor::Cursor::new(vec![1u8; 32])), SendFlags::empty());
+   |                  ------ borrow of `stream` occurs here
+ 9 |     stream.close(); // ERROR: cannot move `stream` because it is borrowed
+   |     ^^^^^^ move out of `stream` occurs here
+10 |     drop(future);
+   |          ------ borrow later used here

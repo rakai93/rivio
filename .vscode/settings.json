@@ -1,0 +1,6 @@
+{
+    "rust-analyzer.check.command": "clippy",
+    "rust-analyzer.imports.preferPrelude": false,
+    "rust-analyzer.procMacro.enable": true,
+    "rust-analyzer.cargo.features": ["full", "testing"]
+}

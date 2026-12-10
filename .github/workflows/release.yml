@@ -9,7 +9,7 @@ jobs:
 
   release-plz-release:
     name: Create release
-    if: ${{ github.repository_owner == 'raka93' }}
+    if: ${{ github.repository_owner == 'rakai93' }}
     runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
     environment: release
     permissions:
@@ -34,7 +34,7 @@ jobs:
 
   release-plz-pr:
     name: Prepare next release PR
-    if: ${{ github.repository_owner == 'raka93' }}
+    if: ${{ github.repository_owner == 'rakai93' }}
     runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
     environment: release
     permissions:

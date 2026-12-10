@@ -164,7 +164,7 @@ jobs:
             f.write('\n'.join(lines) + '\n')
         "
     - name: Post unit test coverage report
-      uses: marocchino/sticky-pull-request-comment@v3
+      uses: marocchino/sticky-pull-request-comment@v4.0.0
       if: github.event_name == 'pull_request'
       with:
         recreate: true

@@ -1,6 +1,6 @@
 [package]
 name = "rivio-kernel-cfg"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 description = "Kernel version detection and cfg flag emission for the rivio ecosystem"

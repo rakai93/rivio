@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "_doctest"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytes",
  "doc-comment",
@@ -1597,7 +1597,7 @@ dependencies = [
 
 [[package]]
 name = "rivio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-channel",
  "async-lock",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-codec"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytes",
  "error-stack",
@@ -1656,7 +1656,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-dns"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytes",
  "error-stack",
@@ -1670,7 +1670,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-http"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64",
  "bytes",
@@ -1718,14 +1718,14 @@ dependencies = [
 
 [[package]]
 name = "rivio-kernel-cfg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "version-compare",
 ]
 
 [[package]]
 name = "rivio-ktls"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bytes",
  "derive_more",
@@ -1753,7 +1753,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-macros"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1766,7 +1766,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-rayon"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "error-stack",
  "rayon",
@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-service"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "futures-util",
  "pin-project",
@@ -1792,7 +1792,7 @@ dependencies = [
 
 [[package]]
 name = "rivio-uring"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bitflags",
  "bytes",

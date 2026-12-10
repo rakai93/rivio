@@ -1,6 +1,6 @@
 [package]
 name = "rivio-ktls"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 description = "TLS via rustls with kTLS (kernel TLS) offload using rivio"

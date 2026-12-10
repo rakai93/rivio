@@ -5,6 +5,13 @@ on:
     branches:
       - main
   pull_request:
+    branches:
+      - main
+    types:
+      - synchronize
+      - opened
+      - reopened
+      - ready_for_review
 
 env:
   CARGO_TERM_COLOR: always
@@ -18,7 +25,8 @@ permissions:
 jobs:
 
   changes:
-    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    runs-on: [self-hosted, linux, x64]
     permissions:
       contents: read
       pull-requests: read

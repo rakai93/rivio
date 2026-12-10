@@ -1,15 +1,17 @@
-name: Release to crates.io
+name: Maintain release PR
 
 on:
-  push:
+  pull_request:
+    types:
+      - closed
     branches:
-      - main
+      - 'release-plz-*'
 
 jobs:
 
   release-plz-release:
+    if: ${{ github.repository_owner == 'rakai93' && github.event.pull_request.merged == true }}
     name: Create release
-    if: ${{ github.repository_owner == 'rakai93' }}
     runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
     environment: release
     permissions:
@@ -28,34 +30,6 @@ jobs:
         uses: release-plz/action@v0.5
         with:
           command: release
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-
-  release-plz-pr:
-    name: Prepare next release PR
-    if: ${{ github.repository_owner == 'rakai93' }}
-    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
-    environment: release
-    permissions:
-      contents: write
-      pull-requests: write
-      id-token: write
-    concurrency:
-      group: release-plz-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: true
-          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
-      - uses: rust-lang/crates-io-auth-action@v1
-        id: auth
-      - name: Run release-plz
-        uses: release-plz/action@v0.5
-        with:
-          command: release-pr
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}

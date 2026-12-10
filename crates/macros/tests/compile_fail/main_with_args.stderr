@@ -1,0 +1,5 @@
+error: `#[rivio::main]` function cannot accept arguments without a `before` hook
+ --> tests/compile_fail/main_with_args.rs:5:20
+  |
+5 | async fn with_args(x: i32) -> rivio::Result<()> {
+  |                    ^^^^^^

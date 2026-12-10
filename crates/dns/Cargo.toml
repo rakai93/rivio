@@ -1,0 +1,30 @@
+[package]
+name = "rivio-dns"
+version = "0.1.2"
+edition = "2024"
+license = "MIT"
+description = "Asynchronous DNS resolution using rivio"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async", "dns"]
+
+rust-version.workspace = true
+
+[features]
+default = []
+testing = ["rivio/testing"]
+
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["std"] }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["channel"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "alloc"] }
+simple-dns = { version = "0.13", default-features = false, features = ["std"] }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std", "alloc"] }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+
+[lints]
+workspace = true

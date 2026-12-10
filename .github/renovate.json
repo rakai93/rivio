@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "groupName": "digest ecosystem",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["digest", "sha2", "sha1", "md-5", "hmac"]
+    }
+  ]
+}

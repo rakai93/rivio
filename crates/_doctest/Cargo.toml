@@ -1,0 +1,30 @@
+[package]
+name = "_doctest"
+version = "0.1.2"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["std"] }
+doc-comment = { version = "0.3", default-features = false }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", default-features = false, features = ["macros"] }
+rivio-http = { path = "../http", default-features = false, features = ["full"] }
+rivio-ktls = { path = "../ktls", default-features = false }
+rivio-service = { path = "../service", default-features = false, features = ["full"] }
+rivio-uring = { path = "../uring", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await-macro", "io", "sink"] }
+http = { version = "1", default-features = false, features = ["std"] }
+serde = { version = "1", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+serde_urlencoded = { version = "0.7", default-features = false }
+tempfile = { version = "3", default-features = false }
+webpki-roots = { version = "1", default-features = false }
+
+[package.metadata.cargo-machete]
+ignored = ["bytes", "doc-comment", "rivio", "rivio-http", "rivio-ktls", "rivio-service", "futures-util", "http", "tempfile", "rivio-uring", "webpki-roots", "serde", "serde_json", "serde_urlencoded", "error-stack"]
+
+[lints.cargo]
+# intentionally not workspace = true for this doctest-only crate
+unused_dependencies = "allow"

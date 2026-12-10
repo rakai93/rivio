@@ -1,0 +1,4 @@
+[workspace]
+pr_branch_prefix = "release/"
+pr_draft = true
+publish_all_features = true

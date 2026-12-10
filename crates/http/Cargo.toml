@@ -1,0 +1,125 @@
+[package]
+name = "rivio-http"
+version = "0.1.2"
+edition = "2024"
+license = "MIT"
+description = "HTTP/1.1 and HTTP/2 client and server with optional kTLS using rivio"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async", "http", "tls"]
+
+rust-version.workspace = true
+
+[features]
+default = ["client", "server", "http1", "http2", "tls", "aws_lc_rs"]
+testing = ["rivio/testing"]
+full = ["client", "server", "http1", "http2", "tls", "aws_lc_rs", "router", "json", "xml", "form", "cookie-store", "mime-guess", "proxy"]
+json = ["dep:serde_core", "dep:serde_json"]
+xml = ["dep:serde_core", "dep:quick-xml"]
+form = ["dep:serde_core", "dep:serde_urlencoded"]
+client = ["dep:rivio-dns", "dep:libc"]
+proxy = ["client", "dep:base64"]
+server = []
+http1 = ["dep:httparse"]
+http2 = ["dep:loona-hpack", "dep:static_assertions", "rivio/channel"]
+router = ["dep:regex"]
+cookie-store = ["dep:cookie"]
+mime-guess = ["dep:mime_guess"]
+tls = ["dep:rivio-ktls", "dep:webpki-roots"]
+aws_lc_rs = ["rivio-ktls?/aws_lc_rs"]
+ring = ["rivio-ktls?/ring"]
+
+[dependencies]
+bytes = { version = "1", default-features = false, features = ["std"] }
+base64 = { version = "0.23", default-features = false, features = ["std"], optional = true }
+cookie = { version = "0.18", default-features = false, features = ["percent-encode"], optional = true }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false }
+rivio-codec = { path = "../codec", version = "0.1", default-features = false }
+rivio-dns = { path = "../dns", version = "0.1", default-features = false, optional = true }
+rivio-ktls = { path = "../ktls", version = "0.1", default-features = false, optional = true }
+rivio-service = { path = "../service", version = "0.1", default-features = false, features = ["full"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "async-await-macro", "io", "sink"] }
+httparse = { version = "1", default-features = false, optional = true }
+libc = { version = "0.2", default-features = false, optional = true }
+loona-hpack = { version = "0.4", default-features = false, optional = true }
+memchr = { version = "2", default-features = false, features = ["std"] }
+mime_guess = { version = "2", default-features = false, optional = true }
+pin-project = { version = "1", default-features = false }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode"], optional = true }
+serde_core = { version = "1", default-features = false, features = ["std"], optional = true }
+serde_json = { version = "1", default-features = false, features = ["std"], optional = true }
+serde_urlencoded = { version = "0.7", default-features = false, optional = true }
+quick-xml = { version = "0.42", default-features = false, features = ["serialize"], optional = true }
+static_assertions = { version = "1", default-features = false, optional = true }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+webpki-roots = { version = "1", default-features = false, optional = true }
+
+[dev-dependencies]
+clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions", "color"] }
+hex = { version = "0.4", default-features = false, features = ["std"] }
+hmac = { version = "0.13", default-features = false }
+httpdate = { version = "1", default-features = false }
+libc = { version = "0.2", default-features = false }
+percent-encoding = { version = "2", default-features = false }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+serde = { version = "1", default-features = false, features = ["std", "derive"] }
+sha2 = { version = "0.11", default-features = false }
+rivio = { path = "../rivio", default-features = false, features = ["macros", "testing"] }
+rivio-ktls = { path = "../ktls", default-features = false, features = ["aws_lc_rs"] }
+futures-channel = { version = "0.3", default-features = false, features = ["std", "alloc"] }
+mimalloc = { version = "0.1", default-features = false, features = ["override"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23", default-features = false }
+rustls-pemfile = { version = "2", default-features = false, features = ["std"] }
+tempfile = { version = "3", default-features = false }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "std", "fmt", "ansi"] }
+
+[build-dependencies]
+rivio-kernel-cfg = { path = "../kernel-cfg", version = "0.1", default-features = false }
+
+[package.metadata.cargo-machete]
+ignored = [
+    # False positive, used in build.rs
+    "rivio-kernel-cfg",
+    # Used in integration tests and examples
+    "futures-channel",
+    "hex",
+    "hmac",
+    "httpdate",
+    "percent-encoding",
+    "postcard",
+    "rcgen",
+    "rustls",
+    "rustls-pemfile",
+    "sha2",
+    "tempfile",
+]
+
+[[example]]
+name = "client"
+required-features = ["client"]
+
+[[example]]
+name = "server"
+required-features = ["server"]
+
+[[example]]
+name = "server_advanced"
+required-features = ["server", "router", "json", "form"]
+
+[[example]]
+name = "server_multithread"
+required-features = ["server"]
+
+[[example]]
+name = "s3_server"
+required-features = ["server", "http1", "http2", "tls", "router", "xml"]
+
+[[example]]
+name = "server_sendfile"
+required-features = ["server"]
+
+[lints]
+workspace = true

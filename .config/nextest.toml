@@ -1,0 +1,14 @@
+[profile.ci]
+fail-fast = false
+
+slow-timeout = { period = "5s", terminate-after = 3, grace-period = "0s" }
+
+[profile.ci-integration]
+fail-fast = false
+
+# CI only has limited locked memory, so limit the number of parallel tests to 2.
+# Otherwise tests will start to fail with out of memory.
+test-threads = 2
+
+global-timeout = "10m"
+slow-timeout = { period = "2m", terminate-after = 3, grace-period = "0s" }

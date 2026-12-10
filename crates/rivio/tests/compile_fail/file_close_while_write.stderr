@@ -1,0 +1,12 @@
+error[E0505]: cannot move out of `file` because it is borrowed
+ --> tests/compile_fail/file_close_while_write.rs:8:5
+  |
+5 | fn close_file_while_write_pending(file: File) {
+  |                                   ---- binding `file` declared here
+6 |     let buf = Cursor::new(vec![1u8; 64]);
+7 |     let future = file.write(0, using_buf(buf));
+  |                  ---- borrow of `file` occurs here
+8 |     file.close(); // ERROR: cannot move `file` because it is borrowed
+  |     ^^^^ move out of `file` occurs here
+9 |     drop(future);
+  |          ------ borrow later used here

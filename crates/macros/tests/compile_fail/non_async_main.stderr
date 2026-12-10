@@ -1,0 +1,5 @@
+error: `#[rivio::main]` can only be applied to async functions
+ --> tests/compile_fail/non_async_main.rs:5:1
+  |
+5 | fn not_async() -> rivio::Result<()> {
+  | ^^

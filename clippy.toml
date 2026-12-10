@@ -1,0 +1,3 @@
+[[await-holding-invalid-types]]
+path = "rivio_uring::utils::Mut"
+reason = "holding a `Mut<'_, T>` across an `.await` causes runtime panics — extract the value into a local before awaiting"

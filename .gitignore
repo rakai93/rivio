@@ -1,0 +1,7 @@
+/target
+info.lcov
+flamegraph*.svg
+perf.data*
+.claude/scheduled_tasks.lock
+.claude/plans/
+*.log

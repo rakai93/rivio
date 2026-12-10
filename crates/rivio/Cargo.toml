@@ -1,0 +1,119 @@
+[package]
+name = "rivio"
+version = "0.1.2"
+edition = "2024"
+license = "MIT"
+description = "Thread-per-core asynchronous runtime built on io_uring"
+repository = "https://github.com/rakai93/rivio"
+keywords = ["io_uring", "async", "thread-per-core"]
+
+rust-version.workspace = true
+
+[features]
+full = ["channel", "sync", "macros"]
+bench = ["testing", "tracing/release_max_level_debug", "rivio-uring/release_max_level_debug", "dep:async-lock", "dep:criterion", "dep:futures-intrusive", "dep:local-channel", "dep:local-sync", "dep:tokio"]
+channel = []
+macros = ["dep:rivio-macros"]
+sync = []
+testing = ["rivio-uring/testing"]
+tracing_max_level_debug = ["tracing/max_level_debug"]
+
+[dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+bytes = { version = "1", default-features = false, features = ["std"] }
+cfg-if = { version = "1", default-features = false }
+derive_more = { version = "2", default-features = false, features = ["debug"] }
+error-stack = { version = "0.8", default-features = false, features = ["std"] }
+rivio-macros = { path = "../macros", version = "0.1", default-features = false, optional = true }
+rivio-uring = { path = "../uring", version = "0.1", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["async-await-macro", "io", "sink", "std"] }
+intrusive-collections = { version = "0.10", default-features = false, features = ["alloc"] }
+libc = { version = "0.2", default-features = false }
+page_size = { version = "0.6", default-features = false }
+pin-project = { version = "1", default-features = false }
+ptr_meta = { version = "0.3", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["union"] }
+static_assertions = { version = "1", default-features = false }
+talc = { version = "5", default-features = false }
+thiserror = { version = "2", default-features = false, features = ["std"] }
+tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }
+
+# Benchmark-only dependencies (gated behind "bench" feature)
+async-lock = { version = "3", default-features = false, optional = true }
+criterion = { version = "0.8", default-features = false, features = ["async"], optional = true }
+futures-intrusive = { version = "0.5", default-features = false, optional = true }
+local-channel = { version = "0.1", default-features = false, optional = true }
+local-sync = { version = "0.1", default-features = false, optional = true }
+tokio = { version = "1", default-features = false, features = ["full"], optional = true }
+
+[build-dependencies]
+rivio-kernel-cfg = { path = "../kernel-cfg", version = "0.1", default-features = false }
+
+[dev-dependencies]
+async-channel = { version = "2", default-features = false, features = ["std"] }
+clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions", "color"] }
+fastrand = { version = "2", default-features = false, features = ["std"] }
+mimalloc = { version = "0.1", default-features = false, features = ["override"] }
+os_pipe = { version = "1", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }
+proptest-derive = { version = "0.9", default-features = false }
+rand = { version = "0.10", default-features = false, features = ["std", "std_rng"] }
+rand_chacha = { version = "0.10", default-features = false, features = ["std"] }
+rstest = { version = "0.29", default-features = false, features = ["crate-name"] }
+tempfile = { version = "3", default-features = false }
+test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "std", "fmt", "ansi"] }
+trybuild = { version = "1", default-features = false }
+
+[package.metadata.cargo-machete]
+ignored = [
+    # False positive, used in build.rs
+    "rivio-kernel-cfg",
+]
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "channel"
+harness = false
+required-features = ["bench", "channel"]
+
+[[bench]]
+name = "executor"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "fs"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "memory"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "net"
+harness = false
+required-features = ["bench"]
+
+[[bench]]
+name = "sync"
+harness = false
+required-features = ["bench", "sync"]
+
+[[bench]]
+name = "timer"
+harness = false
+required-features = ["bench"]
+
+[[example]]
+name = "cat"
+
+[[example]]
+name = "cp"
+
+[[example]]
+name = "echo"

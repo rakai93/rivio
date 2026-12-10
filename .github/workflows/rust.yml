@@ -1,0 +1,747 @@
+name: Rust
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    types:
+      - synchronize
+      - opened
+      - reopened
+      - ready_for_review
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_LOG: rivio_uring=trace,rivio=trace,rivio_http=trace,rivio_ktls=trace,rivio_rayon=trace
+  RUST_BACKTRACE: 1
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+
+  changes:
+    if: github.event.pull_request.draft == false
+    runs-on: [self-hosted, linux, x64]
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - uses: dorny/paths-filter@v4
+      id: filter
+      with:
+        filters: |
+          code:
+            - '!docs/**'
+            - '!.claude/**'
+            - '!*.md'
+          docs:
+            - 'docs/**'
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Run rustfmt
+      run: cargo fmt --all -- --check
+    - name: Clippy (kernel 5.6)
+      env:
+        RIVIO_KERNEL_VERSION: "5.6"
+      run: cargo clippy --workspace --exclude rivio-http --exclude rivio-ktls --exclude _doctest --features testing,bench --tests --benches -- -D warnings
+    - name: Clippy (kernel 5.7)
+      env:
+        RIVIO_KERNEL_VERSION: "5.7"
+      run: cargo clippy --workspace --exclude rivio-http --exclude rivio-ktls --exclude _doctest --features testing,bench --tests --benches -- -D warnings
+    - name: Clippy (kernel 5.11)
+      env:
+        RIVIO_KERNEL_VERSION: "5.11"
+      run: cargo clippy --workspace --exclude rivio-http --exclude rivio-ktls --exclude _doctest --features testing,bench --tests --benches -- -D warnings
+    - name: Clippy (kernel 5.19)
+      env:
+        RIVIO_KERNEL_VERSION: "5.19"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.0)
+      env:
+        RIVIO_KERNEL_VERSION: "6.0"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.1)
+      env:
+        RIVIO_KERNEL_VERSION: "6.1"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.7)
+      env:
+        RIVIO_KERNEL_VERSION: "6.7"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.9)
+      env:
+        RIVIO_KERNEL_VERSION: "6.9"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.11)
+      env:
+        RIVIO_KERNEL_VERSION: "6.11"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Clippy (kernel 6.13)
+      env:
+        RIVIO_KERNEL_VERSION: "6.13"
+      run: cargo clippy --all --features full,testing,bench --tests --examples --benches -- -D warnings
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  unit-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Debug memlock limit
+      run: ulimit -l
+    - name: Debug kernel version
+      run: uname -a
+    - name: Run all unit tests with coverage (kernel 6.11)
+      env:
+        RIVIO_KERNEL_VERSION: "6.11"
+      run: cargo llvm-cov --no-report nextest --features full,testing --profile ci --lib --workspace
+    - name: Run fallback-path tests with coverage (kernel 5.6)
+      env:
+        RIVIO_KERNEL_VERSION: "5.6"
+      run: |
+        cargo llvm-cov --no-report nextest --workspace --exclude rivio-http --exclude rivio-ktls --exclude _doctest --features testing --profile ci --lib \
+          -E 'test(/before_kernel_\d/)'
+    - name: Generate coverage report
+      if: github.event_name == 'pull_request'
+      run: |
+        cargo llvm-cov report --ignore-filename-regex '\.cargo/' --json --summary-only > coverage.json
+        python3 -c "
+        import json, sys
+
+        data = json.load(open('coverage.json'))
+
+        # Per-crate totals keyed by crate directory prefix
+        crates = {}
+        for file_info in data['data'][0]['files']:
+            path = file_info['filename']
+            # Map source paths to crate names
+            for prefix, name in [('crates/uring/', 'rivio-uring'),
+                                 ('crates/http/', 'rivio-http'),
+                                 ('crates/ktls/', 'rivio-ktls'),
+                                 ('crates/rayon/', 'rivio-rayon'),
+                                 ('crates/rivio/', 'rivio')]:
+                if prefix in path:
+                    entry = crates.setdefault(name, [0, 0])
+                    entry[0] += file_info['summary']['lines']['covered']
+                    entry[1] += file_info['summary']['lines']['count']
+                    break
+
+        totals = data['data'][0]['totals']['lines']
+        total_covered = totals['covered']
+        total_count = totals['count']
+        total_pct = totals['percent']
+
+        lines = ['## Code Coverage Report', '',
+                 '| Crate | Lines | Coverage |',
+                 '|-------|-------|----------|']
+        for name in ['rivio-uring', 'rivio', 'rivio-http', 'rivio-ktls', 'rivio-rayon']:
+            if name in crates:
+                covered, count = crates[name]
+                pct = 100.0 * covered / count if count else 0
+                lines.append(f'| {name} | {covered}/{count} | {pct:.1f}% |')
+        lines.append(f'| **Total** | **{total_covered}/{total_count}** | **{total_pct:.1f}%** |')
+
+        with open('coverage-report.md', 'w') as f:
+            f.write('\n'.join(lines) + '\n')
+        "
+    - name: Post unit test coverage report
+      uses: marocchino/sticky-pull-request-comment@v4.0.0
+      if: github.event_name == 'pull_request'
+      with:
+        recreate: true
+        path: coverage-report.md
+    - name: Fail on low coverage
+      run: cargo llvm-cov report --ignore-filename-regex '\.cargo/' --fail-under-lines 80
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo llvm-cov clean --workspace || true
+        cargo sweep --maxsize 10GB || true
+        LLVM_COV_TARGET="${CARGO_TARGET_DIR:-target}/llvm-cov-target"
+        if [ -d "$LLVM_COV_TARGET" ]; then
+          CARGO_TARGET_DIR="$LLVM_COV_TARGET" cargo sweep --maxsize 10GB || true
+        fi
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  integration-tests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Run integration tests
+      run: cargo nextest run --features full,testing --profile ci-integration --test '*'
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  examples:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    env:
+      RUST_LOG: warn
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Debug kernel version
+      run: uname -a
+    - name: Build examples
+      run: RUSTFLAGS="-D warnings" cargo build --features full --examples
+    - name: Install test dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y nghttp2-server
+    - name: Determine target directory
+      id: target-dir
+      run: |
+        dir=$(cargo metadata --format-version=1 --no-deps | python3 -c "import sys,json; print(json.load(sys.stdin)['target_directory'])")
+        echo "path=${dir}/debug/examples" >> "$GITHUB_OUTPUT"
+    - name: Prepare test data
+      run: |
+        echo "Hello from rivio examples CI" > /tmp/test_input.txt
+        dd if=/dev/urandom of=/tmp/test_binary.bin bs=1K count=64 2>/dev/null
+    - name: "Example: cat (buffered)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cat /tmp/test_input.txt > /tmp/cat_output.txt 2> /tmp/cat_stderr.txt
+        if [ -s /tmp/cat_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cat_stderr.txt; exit 1; fi
+        diff /tmp/test_input.txt /tmp/cat_output.txt || { echo "Actual output:"; cat /tmp/cat_output.txt; exit 1; }
+    - name: "Example: cat (direct I/O)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cat --direct-io /tmp/test_input.txt > /tmp/cat_dio_output.txt 2> /tmp/cat_dio_stderr.txt
+        if [ -s /tmp/cat_dio_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cat_dio_stderr.txt; exit 1; fi
+        diff /tmp/test_input.txt /tmp/cat_dio_output.txt || { echo "Actual output:"; cat /tmp/cat_dio_output.txt; exit 1; }
+    - name: "Example: cat (stream)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cat --stream /tmp/test_input.txt > /tmp/cat_stream_output.txt 2> /tmp/cat_stream_stderr.txt
+        if [ -s /tmp/cat_stream_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cat_stream_stderr.txt; exit 1; fi
+        diff /tmp/test_input.txt /tmp/cat_stream_output.txt || { echo "Actual output:"; cat /tmp/cat_stream_output.txt; exit 1; }
+    - name: "Example: cp (buffered)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cp /tmp/test_binary.bin /tmp/cp_buffered.bin 2> /tmp/cp_stderr.txt
+        if [ -s /tmp/cp_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cp_stderr.txt; exit 1; fi
+        diff /tmp/test_binary.bin /tmp/cp_buffered.bin || { echo "Files differ"; exit 1; }
+    - name: "Example: cp (direct I/O)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cp --direct-io /tmp/test_binary.bin /tmp/cp_dio.bin 2> /tmp/cp_dio_stderr.txt
+        if [ -s /tmp/cp_dio_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cp_dio_stderr.txt; exit 1; fi
+        diff /tmp/test_binary.bin /tmp/cp_dio.bin || { echo "Files differ"; exit 1; }
+    - name: "Example: cp (direct I/O, concurrent)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/cp --direct-io --direct-io-concurrency 4 /tmp/test_binary.bin /tmp/cp_dio_conc.bin 2> /tmp/cp_conc_stderr.txt
+        if [ -s /tmp/cp_conc_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/cp_conc_stderr.txt; exit 1; fi
+        diff /tmp/test_binary.bin /tmp/cp_dio_conc.bin || { echo "Files differ"; exit 1; }
+    - name: "Example: echo (single accept, single recv)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/echo --port 9876 2> /tmp/echo_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/echo_stderr.txt; exit 1; fi
+        exec 3<>/dev/tcp/localhost/9876
+        echo "hello rivio" >&3
+        read -t 5 reply <&3
+        exec 3<&-
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        if [ -s /tmp/echo_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/echo_stderr.txt; exit 1; fi
+        if [ "$reply" != "hello rivio" ]; then echo "Expected 'hello rivio', got '$reply'"; exit 1; fi
+    - name: "Example: echo (multishot accept, multishot recv)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/echo --port 9877 --multishot-accept --multishot-recv 2> /tmp/echo_ms_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/echo_ms_stderr.txt; exit 1; fi
+        exec 3<>/dev/tcp/localhost/9877
+        echo "hello multishot" >&3
+        read -t 5 reply <&3
+        exec 3<&-
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        if [ -s /tmp/echo_ms_stderr.txt ]; then echo "Unexpected stderr:"; cat /tmp/echo_ms_stderr.txt; exit 1; fi
+        if [ "$reply" != "hello multishot" ]; then echo "Expected 'hello multishot', got '$reply'"; exit 1; fi
+    - name: "Example: echo (recv timeout)"
+      if: ${{ !cancelled() }}
+      run: |
+        ${{ steps.target-dir.outputs.path }}/echo --port 9878 --recv-timeout 2 2> /tmp/echo_timeout_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/echo_timeout_stderr.txt; exit 1; fi
+        # Connect but send nothing — should timeout after 2s
+        exec 3<>/dev/tcp/localhost/9878
+        sleep 3
+        exec 3<&-
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        # Expect "timed out" warning in stderr (RUST_LOG=warn catches tracing::warn!)
+        grep -qi "timed out\|timeout" /tmp/echo_timeout_stderr.txt || { echo "Expected timeout log:"; cat /tmp/echo_timeout_stderr.txt; exit 1; }
+    - name: "Example: server (HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server --port 9889 > /tmp/server_simple_stdout.txt 2> /tmp/server_simple_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_simple_stderr.txt; exit 1; fi
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9889/ 2> /tmp/curl_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9889/any/path 2> /tmp/curl_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!' for /any/path, got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_simple_stdout.txt
+        if [ -s /tmp/server_simple_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_simple_stderr.txt; exit 1; fi
+    - name: "Example: server (HTTPS + HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        # Generate CA + end-entity cert for TLS testing
+        openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+          -keyout /tmp/ca.key -out /tmp/ca.crt -days 1 -nodes \
+          -subj "/CN=Test CA" 2>/dev/null
+        openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+          -keyout /tmp/server.key -out /tmp/server.csr -nodes \
+          -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" 2>/dev/null
+        openssl x509 -req -in /tmp/server.csr -CA /tmp/ca.crt -CAkey /tmp/ca.key \
+          -CAcreateserial -out /tmp/server.crt -days 1 \
+          -copy_extensions copyall 2>/dev/null
+        ${{ steps.target-dir.outputs.path }}/server --port 9890 --cert /tmp/server.crt --key /tmp/server.key > /tmp/server_simple_tls_stdout.txt 2> /tmp/server_simple_tls_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_simple_tls_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9890/ 2> /tmp/curl_tls_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_simple_tls_stdout.txt
+        if [ -s /tmp/server_simple_tls_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_simple_tls_stderr.txt; exit 1; fi
+    - name: "Example: server (HTTPS + HTTP/2)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        # Reuses cert/key generated by the previous step.
+        ${{ steps.target-dir.outputs.path }}/server --port 9891 --cert /tmp/server.crt --key /tmp/server.key > /tmp/server_simple_h2_stdout.txt 2> /tmp/server_simple_h2_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_simple_h2_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9891/ 2> /tmp/curl_h2_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_simple_h2_stdout.txt
+        if [ -s /tmp/server_simple_h2_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_simple_h2_stderr.txt; exit 1; fi
+    - name: "Example: server_advanced (HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_advanced --port 9879 > /tmp/router_stdout.txt 2> /tmp/router_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/router_stderr.txt; exit 1; fi
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9879/ 2> /tmp/curl_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --http1.1 --max-time 10 -X POST -d "echo test" http://localhost:9879/echo 2> /tmp/curl_stderr.txt)
+        if [ "$response" != "echo test" ]; then echo "Expected 'echo test', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --http1.1 --max-time 10 -X POST -H "Content-Type: application/json" -d '{"message":"hi"}' http://localhost:9879/json 2> /tmp/curl_stderr.txt)
+        if [ "$response" != '{"message":"hi"}' ]; then echo "Expected JSON echo, got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -X POST -d "username=user&password=pass" http://localhost:9879/form 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "Expected 200 for /form, got $status"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 http://localhost:9879/nonexistent 2>/dev/null)
+        if [ "$status" != "404" ]; then echo "Expected 404 for /nonexistent, got $status"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server_advanced stdout ---"; cat /tmp/router_stdout.txt
+        if [ -s /tmp/router_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/router_stderr.txt; exit 1; fi
+    - name: "Example: server_advanced (HTTPS + HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_advanced --port 9880 --cert /tmp/server.crt --key /tmp/server.key > /tmp/router_tls_stdout.txt 2> /tmp/router_tls_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/router_tls_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9880/ 2> /tmp/curl_tls_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 -X POST -d "tls echo" https://localhost:9880/echo 2> /tmp/curl_tls_stderr.txt)
+        if [ "$response" != "tls echo" ]; then echo "Expected 'tls echo', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 -X POST -H "Content-Type: application/json" -d '{"message":"tls"}' https://localhost:9880/json 2> /tmp/curl_tls_stderr.txt)
+        if [ "$response" != '{"message":"tls"}' ]; then echo "Expected JSON echo, got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --cacert /tmp/ca.crt --http1.1 --max-time 10 -X POST -d "username=u&password=p" https://localhost:9880/form 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "Expected 200 for /form, got $status"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9880/nonexistent 2>/dev/null)
+        if [ "$status" != "404" ]; then echo "Expected 404, got $status"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server_advanced stdout ---"; cat /tmp/router_tls_stdout.txt
+        if [ -s /tmp/router_tls_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/router_tls_stderr.txt; exit 1; fi
+    - name: "Example: server_advanced (HTTPS + HTTP/2)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        # Reuses cert/key generated by a previous step.
+        ${{ steps.target-dir.outputs.path }}/server_advanced --port 9888 --cert /tmp/server.crt --key /tmp/server.key > /tmp/router_h2_stdout.txt 2> /tmp/router_h2_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/router_h2_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9888/ 2> /tmp/curl_h2_stderr.txt)
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 -X POST -d "h2 echo" https://localhost:9888/echo 2> /tmp/curl_h2_stderr.txt)
+        if [ "$response" != "h2 echo" ]; then echo "Expected 'h2 echo', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 -X POST -H "Content-Type: application/json" -d '{"message":"h2"}' https://localhost:9888/json 2> /tmp/curl_h2_stderr.txt)
+        if [ "$response" != '{"message":"h2"}' ]; then echo "Expected JSON echo, got '$response'"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --cacert /tmp/ca.crt --http2 --max-time 10 -X POST -d "username=u&password=p" https://localhost:9888/form 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "Expected 200 for /form, got $status"; kill %1 2>/dev/null; exit 1; fi
+        status=$(curl -s -o /dev/null -w '%{http_code}' --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9888/nonexistent 2>/dev/null)
+        if [ "$status" != "404" ]; then echo "Expected 404, got $status"; kill %1 2>/dev/null; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server_advanced stdout ---"; cat /tmp/router_h2_stdout.txt
+        if [ -s /tmp/router_h2_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/router_h2_stderr.txt; exit 1; fi
+    - name: "Example: server_sendfile (HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        mkdir -p /tmp/static_test
+        echo "splice works" > /tmp/static_test/hello.txt
+        ${{ steps.target-dir.outputs.path }}/server_sendfile --port 9882 --static-dir /tmp/static_test > /tmp/sendfile_stdout.txt 2> /tmp/sendfile_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/sendfile_stderr.txt; exit 1; fi
+        # Test root path
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9882/ 2> /tmp/curl_sf_stderr.txt)
+        echo "$response"
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; exit 1; fi
+        # Test static file serving via splice
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9882/static/hello.txt)
+        echo "$response"
+        if [ "$response" != "splice works" ]; then echo "Expected 'splice works', got '$response'"; exit 1; fi
+        # Test 404
+        status=$(curl -s --http1.1 --max-time 10 -o /dev/null -w '%{http_code}' http://localhost:9882/static/nonexistent.txt)
+        if [ "$status" != "404" ]; then echo "Expected 404, got '$status'"; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/sendfile_stdout.txt
+        if [ -s /tmp/curl_sf_stderr.txt ]; then echo "--- curl stderr ---"; cat /tmp/curl_sf_stderr.txt; fi
+        if [ -s /tmp/sendfile_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/sendfile_stderr.txt; exit 1; fi
+    - name: "Example: server_sendfile (HTTPS + HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_sendfile --port 9883 --cert /tmp/server.crt --key /tmp/server.key --static-dir /tmp/static_test > /tmp/sendfile_tls_stdout.txt 2> /tmp/sendfile_tls_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/sendfile_tls_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9883/ 2> /tmp/curl_sf_tls_stderr.txt)
+        echo "$response"
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9883/static/hello.txt)
+        echo "$response"
+        if [ "$response" != "splice works" ]; then echo "Expected 'splice works', got '$response'"; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        if [ -s /tmp/sendfile_tls_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/sendfile_tls_stderr.txt; exit 1; fi
+    - name: "Example: server_sendfile (HTTPS + HTTP/2)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_sendfile --port 9884 --cert /tmp/server.crt --key /tmp/server.key --static-dir /tmp/static_test > /tmp/sendfile_h2_stdout.txt 2> /tmp/sendfile_h2_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/sendfile_h2_stderr.txt; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9884/ 2> /tmp/curl_sf_h2_stderr.txt)
+        echo "$response"
+        if [ "$response" != "Hello, World!" ]; then echo "Expected 'Hello, World!', got '$response'"; exit 1; fi
+        response=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9884/static/hello.txt)
+        echo "$response"
+        if [ "$response" != "splice works" ]; then echo "Expected 'splice works', got '$response'"; exit 1; fi
+        status=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 -o /dev/null -w '%{http_code}' https://localhost:9884/static/nonexistent.txt)
+        if [ "$status" != "404" ]; then echo "Expected 404, got '$status'"; exit 1; fi
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        if [ -s /tmp/sendfile_h2_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/sendfile_h2_stderr.txt; exit 1; fi
+    - name: "Example: server_multithread (HTTP/1.1, multiple threads)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_multithread --port 9881 --threads 4 > /tmp/server_mt_stdout.txt 2> /tmp/server_mt_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_mt_stderr.txt; exit 1; fi
+        # Send multiple requests and collect the thread IDs from responses.
+        thread_ids=""
+        for i in $(seq 1 20); do
+          resp=$(curl -s --max-time 10 http://localhost:9881/test)
+          echo "$resp"
+          tid=$(echo "$resp" | grep -oP 'thread \K[0-9]+')
+          thread_ids="$thread_ids $tid"
+        done
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_mt_stdout.txt
+        if [ -s /tmp/server_mt_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_mt_stderr.txt; exit 1; fi
+        # Verify that at least 2 different threads handled requests (round-robin).
+        unique_threads=$(echo $thread_ids | tr ' ' '\n' | sort -u | wc -l)
+        if [ "$unique_threads" -lt 2 ]; then echo "Expected multiple threads, got: $thread_ids"; exit 1; fi
+    - name: "Example: server_multithread (HTTPS + HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_multithread --port 9885 --threads 4 --cert /tmp/server.crt --key /tmp/server.key > /tmp/server_mt_tls_stdout.txt 2> /tmp/server_mt_tls_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_mt_tls_stderr.txt; exit 1; fi
+        thread_ids=""
+        for i in $(seq 1 20); do
+          resp=$(curl -s --cacert /tmp/ca.crt --http1.1 --max-time 10 https://localhost:9885/test)
+          echo "$resp"
+          tid=$(echo "$resp" | grep -oP 'thread \K[0-9]+')
+          thread_ids="$thread_ids $tid"
+        done
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_mt_tls_stdout.txt
+        if [ -s /tmp/server_mt_tls_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_mt_tls_stderr.txt; exit 1; fi
+        unique_threads=$(echo $thread_ids | tr ' ' '\n' | sort -u | wc -l)
+        if [ "$unique_threads" -lt 2 ]; then echo "Expected multiple threads, got: $thread_ids"; exit 1; fi
+    - name: "Example: server_multithread (HTTPS + HTTP/2)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        ${{ steps.target-dir.outputs.path }}/server_multithread --port 9886 --threads 4 --cert /tmp/server.crt --key /tmp/server.key > /tmp/server_mt_h2_stdout.txt 2> /tmp/server_mt_h2_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "Server failed to start:"; cat /tmp/server_mt_h2_stderr.txt; exit 1; fi
+        thread_ids=""
+        for i in $(seq 1 20); do
+          resp=$(curl -s --cacert /tmp/ca.crt --http2 --max-time 10 https://localhost:9886/test)
+          echo "$resp"
+          tid=$(echo "$resp" | grep -oP 'thread \K[0-9]+')
+          thread_ids="$thread_ids $tid"
+        done
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- server stdout ---"; cat /tmp/server_mt_h2_stdout.txt
+        if [ -s /tmp/server_mt_h2_stderr.txt ]; then echo "Unexpected server stderr:"; cat /tmp/server_mt_h2_stderr.txt; exit 1; fi
+        unique_threads=$(echo $thread_ids | tr ' ' '\n' | sort -u | wc -l)
+        if [ "$unique_threads" -lt 2 ]; then echo "Expected multiple threads, got: $thread_ids"; exit 1; fi
+    - name: "Example: s3_server (HTTP/1.1, full lifecycle)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        rm -rf /tmp/s3data && mkdir -p /tmp/s3data
+        ${{ steps.target-dir.outputs.path }}/s3_server --listen 127.0.0.1 --port 9887 --data-dir /tmp/s3data --threads 2 > /tmp/s3_stdout.txt 2> /tmp/s3_stderr.txt &
+        sleep 2
+        if ! kill -0 %1 2>/dev/null; then echo "S3 server failed to start:"; cat /tmp/s3_stderr.txt; exit 1; fi
+
+        # Create bucket
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -X PUT http://localhost:9887/testbucket 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "PUT /testbucket: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+
+        # Upload object
+        echo -n "Hello, S3!" > /tmp/s3_upload.txt
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -X PUT -H "Content-Length: 10" -H "Content-Type: text/plain" -T /tmp/s3_upload.txt http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "PUT object: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+
+        # HEAD object
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -I http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "HEAD object: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+
+        # GET object (full)
+        response=$(curl -s --http1.1 --max-time 10 http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$response" != "Hello, S3!" ]; then echo "GET object: expected 'Hello, S3!', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+
+        # GET object (Range: first 5 bytes)
+        response=$(curl -s --http1.1 --max-time 10 -H "Range: bytes=0-4" http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$response" != "Hello" ]; then echo "GET Range: expected 'Hello', got '$response'"; kill %1 2>/dev/null; exit 1; fi
+
+        # List objects
+        status=$(curl -s -o /tmp/s3_list.xml -w '%{http_code}' --http1.1 --max-time 10 "http://localhost:9887/testbucket?list-type=2" 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "List objects: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+        if ! grep -q "<Key>hello.txt</Key>" /tmp/s3_list.xml; then echo "List objects: key not found in response"; cat /tmp/s3_list.xml; kill %1 2>/dev/null; exit 1; fi
+
+        # List buckets
+        status=$(curl -s -o /tmp/s3_buckets.xml -w '%{http_code}' --http1.1 --max-time 10 http://localhost:9887/ 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "List buckets: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+        if ! grep -q "<Name>testbucket</Name>" /tmp/s3_buckets.xml; then echo "List buckets: bucket not found in response"; cat /tmp/s3_buckets.xml; kill %1 2>/dev/null; exit 1; fi
+
+        # DELETE object
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -X DELETE http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$status" != "204" ]; then echo "DELETE object: expected 204, got $status"; kill %1 2>/dev/null; exit 1; fi
+
+        # GET after delete → 404
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 http://localhost:9887/testbucket/hello.txt 2>/dev/null)
+        if [ "$status" != "404" ]; then echo "GET after delete: expected 404, got $status"; kill %1 2>/dev/null; exit 1; fi
+
+        # Upload larger object (64 KiB) to exercise splice path
+        dd if=/dev/urandom of=/tmp/s3_large.bin bs=1K count=64 2>/dev/null
+        status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 10 -X PUT -H "Content-Length: 65536" -T /tmp/s3_large.bin http://localhost:9887/testbucket/large.bin 2>/dev/null)
+        if [ "$status" != "200" ]; then echo "PUT large object: expected 200, got $status"; kill %1 2>/dev/null; exit 1; fi
+        curl -s --http1.1 --max-time 10 http://localhost:9887/testbucket/large.bin > /tmp/s3_large_dl.bin 2>/dev/null
+        if ! diff /tmp/s3_large.bin /tmp/s3_large_dl.bin; then echo "Large object roundtrip failed: files differ"; kill %1 2>/dev/null; exit 1; fi
+
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "--- s3_server stdout ---"; cat /tmp/s3_stdout.txt
+    - name: "Example: client (HTTP/1.1)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        mkdir -p /tmp/h1_docroot
+        echo -n "Hello, World!" > /tmp/h1_docroot/hello.txt
+        python3 -m http.server 9883 -d /tmp/h1_docroot > /tmp/h1_server_stdout.txt 2> /tmp/h1_server_stderr.txt &
+        sleep 1
+        if ! kill -0 %1 2>/dev/null; then echo "python http.server failed to start:"; cat /tmp/h1_server_stderr.txt; exit 1; fi
+        set +e
+        output=$(${{ steps.target-dir.outputs.path }}/client http://localhost:9883/hello.txt 2> /tmp/client_h1_stderr.txt)
+        client_rc=$?
+        set -e
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "$output"
+        echo "--- server stdout ---"; cat /tmp/h1_server_stdout.txt
+        echo "--- server stderr ---"; cat /tmp/h1_server_stderr.txt
+        if [ $client_rc -ne 0 ]; then echo "Client exited with code $client_rc"; exit 1; fi
+        if [ -s /tmp/client_h1_stderr.txt ]; then echo "Unexpected client stderr:"; cat /tmp/client_h1_stderr.txt; exit 1; fi
+        expected="$(printf 'HTTP 200 OK\nHello, World!')"
+        if [ "$output" != "$expected" ]; then echo "Expected: $expected"; echo "Got: $output"; exit 1; fi
+    - name: "Example: client (HTTP/2)"
+      if: ${{ !cancelled() }}
+      timeout-minutes: 1
+      run: |
+        mkdir -p /tmp/h2_docroot
+        echo -n "h2 works" > /tmp/h2_docroot/hello.txt
+        nghttpd 9884 /tmp/server.key /tmp/server.crt -d /tmp/h2_docroot > /tmp/h2_server_stdout.txt 2> /tmp/h2_server_stderr.txt &
+        sleep 1
+        if ! kill -0 %1 2>/dev/null; then echo "nghttpd failed to start:"; cat /tmp/h2_server_stderr.txt; exit 1; fi
+        set +e
+        output=$(${{ steps.target-dir.outputs.path }}/client --cacert /tmp/ca.crt https://localhost:9884/hello.txt 2> /tmp/client_h2_stderr.txt)
+        client_rc=$?
+        set -e
+        kill %1 2>/dev/null || true
+        wait %1 2>/dev/null || true
+        echo "$output"
+        echo "--- server stdout ---"; cat /tmp/h2_server_stdout.txt
+        echo "--- server stderr ---"; cat /tmp/h2_server_stderr.txt
+        if [ $client_rc -ne 0 ]; then echo "Client exited with code $client_rc"; exit 1; fi
+        if [ -s /tmp/client_h2_stderr.txt ]; then echo "Unexpected client stderr:"; cat /tmp/client_h2_stderr.txt; exit 1; fi
+        expected="$(printf 'HTTP 200 OK\nh2 works')"
+        if [ "$output" != "$expected" ]; then echo "Expected: $expected"; echo "Got: $output"; exit 1; fi
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  dependencies:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Check dependencies
+      run: cargo machete --with-metadata
+
+  doctests:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.docs == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Run doctests
+      run: cargo test --features full,testing --doc
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  benchmarks:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Run benchmark tests (only functional)
+      run: RUSTFLAGS="-D warnings" cargo nextest run --features full,testing,bench --profile ci-integration --bench '*'
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
+  feature-combinations:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: "workspace (default features)"
+      run: RUSTFLAGS="-D warnings" cargo build --workspace --exclude _doctest
+    - name: "rivio (all features)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio --features channel,macros,sync,tracing_max_level_debug
+    - name: "rivio-service (all features)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-service --features concurrency-limit,timeout,spawn,load-shed,filter,rate-limit,retry
+    - name: "rivio-ktls (aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-ktls --features aws_lc_rs
+    - name: "rivio-ktls (ring)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-ktls --no-default-features --features ring
+
+    - name: "rivio-http (http1,client)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,client
+    - name: "rivio-http (http1,server)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,server
+    - name: "rivio-http (http1,client,server)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,client,server
+    - name: "rivio-http (http1,client,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,client,tls,aws_lc_rs
+    - name: "rivio-http (http1,server,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,server,tls,aws_lc_rs
+    - name: "rivio-http (http2,client,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http2,client,tls,aws_lc_rs
+    - name: "rivio-http (http2,server,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http2,server,tls,aws_lc_rs
+    - name: "rivio-http (http2,client,server,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http2,client,server,tls,aws_lc_rs
+    - name: "rivio-http (http1,http2,client,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,http2,client,tls,aws_lc_rs
+    - name: "rivio-http (http1,http2,server,tls,aws_lc_rs)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,http2,server,tls,aws_lc_rs
+    - name: "rivio-http (http1,http2,client,server,tls,ring)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features http1,http2,client,server,tls,ring
+
+    - name: "rivio-http (default + router)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features router
+    - name: "rivio-http (default + json)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features json
+    - name: "rivio-http (default + xml)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features xml
+    - name: "rivio-http (default + form)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features form
+    - name: "rivio-http (default + cookie-store)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features cookie-store
+    - name: "rivio-http (default + mime-guess)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features mime-guess
+    - name: "rivio-http (default + proxy)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features proxy
+    - name: "rivio-http (default + all extras)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --features router,json,xml,form,cookie-store,mime-guess,proxy
+    - name: "rivio-http (all extras, ring)"
+      run: RUSTFLAGS="-D warnings" cargo build -p rivio-http --no-default-features --features client,server,http1,http2,tls,ring,router,json,xml,form,cookie-store,mime-guess,proxy
+
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true

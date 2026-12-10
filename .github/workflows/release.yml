@@ -1,4 +1,4 @@
-name: Maintain release PR
+name: Release to crates.io
 
 on:
   pull_request:

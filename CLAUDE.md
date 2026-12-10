@@ -168,3 +168,23 @@ Unit tests are written from the caller's perspective and use a mock executor tha
 * Every file should have unit tests at the end
 * The `testing` feature is required for unit tests that mock io_uring operations; tests always run with it enabled
 * Test modules must use `#[cfg(test)]`; no `#[cfg(feature = "testing")]` is needed inside test modules
+
+## Commit Messages
+
+Follow the [Conventional Commits](https://www.conventionalcommits.org/) specification.
+
+Format: `<type>(<scope>): <description>`
+
+Types:
+- `feat`: New feature
+- `fix`: Bug fix
+- `refactor`: Code change that neither fixes a bug nor adds a feature
+- `perf`: Performance improvement
+- `test`: Adding or modifying tests
+- `docs`: Documentation changes
+- `style`: Changes that do not affect the meaning of the code (e.g. white-space, formatting, etc)
+- `chore`: Maintenance tasks (e.g. updating dependencies, CI config)
+
+Rules:
+- Scope is optional.
+- Description should be in imperative mood (e.g. "add feature" not "added feature"), lowercase, and without a trailing period.

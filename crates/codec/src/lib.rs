@@ -25,11 +25,13 @@
 //!
 //! # Quick Start
 //!
-//! ```rust
+//! ```
+//! use bytes::BufMut;
 //! use error_stack::Report;
+//! use futures_util::StreamExt;
 //! use rivio_codec::BufAccumulator;
-//! use rivio_codec::parser::{DecodeResult, Decoder};
-//! use rivio::memory::io_view::IoBufferView;
+//! use rivio_codec::parser::{DecodeResult, Decoder, framed_recv::FramedRecv};
+//! use rivio::memory::{io::IoBuffer, io_view::IoBufferView};
 //!
 //! /// A simple line-based decoder that splits input on `\n`.
 //! struct LineDecoder;
@@ -49,8 +51,17 @@
 //!         // Search for newline across the buffer chain.
 //!         if let Some(pos) = buf.find(b"\n") {
 //!             // Consume the line including the delimiter.
-//!             let line = buf.consume(pos + 1);
-//!             Ok(DecodeResult::Frame(line))
+//!             let mut lines = buf.consume_exact(pos + 1);
+//!             if lines.len() == 1 {
+//!                 Ok(DecodeResult::Frame(lines.remove(0)))
+//!             } else {
+//!                 let len: usize = lines.iter().map(|line| line.len()).sum();
+//!                 let mut buffer = rivio::alloc_io_buffer(len + 4);
+//!                 for line in lines {
+//!                     buffer.put(line);
+//!                 }
+//!                 Ok(DecodeResult::Frame(buffer.freeze()))
+//!             }
 //!         } else {
 //!             Ok(DecodeResult::NeedData)
 //!         }
@@ -67,6 +78,21 @@
 //!         }
 //!     }
 //! }
+//!
+//! # #[rivio::main]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let stream = futures_util::stream::iter(["foo", "bar\nnext ", "line\n\n", "the-end"])
+//!     .map(|str| Ok::<_, LineError>(IoBuffer::from_static_str(str)));
+//! let framed = FramedRecv::new(stream, LineDecoder);
+//! let lines: Vec<Result<IoBufferView, _>> = framed.collect().await;
+//!
+//! assert_eq!(lines.len(), 4);
+//! assert_eq!(&**lines[0].as_ref().unwrap(), &b"foobar\n"[..]);
+//! assert_eq!(&**lines[1].as_ref().unwrap(), &b"next line\n"[..]);
+//! assert_eq!(&**lines[2].as_ref().unwrap(), &b"\n"[..]);
+//! assert_eq!(&**lines[3].as_ref().unwrap(), &b"the-end"[..]);
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! # Module Layout

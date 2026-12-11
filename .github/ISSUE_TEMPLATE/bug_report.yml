@@ -22,7 +22,7 @@ body:
       label: Steps to Reproduce
       description: Minimal code or steps to trigger the bug. The more isolated, the faster we can fix it.
       placeholder: |
-        ```rust
+        ```
         use rivio::net::TcpStream;
 
         let executor = Executor::new();
@@ -52,20 +52,6 @@ body:
         ```
         thread 'main' panicked at 'index out of bounds: the len is 4096 but the index is 4096'
         ```
-    validations:
-      required: true
-
-  - type: dropdown
-    id: crate
-    attributes:
-      label: Affected Crate
-      description: Which crate is the bug in?
-      options:
-        - uring-safe
-        - rivio
-        - rivio-http
-        - rivio-ktls
-        - Not sure
     validations:
       required: true
 

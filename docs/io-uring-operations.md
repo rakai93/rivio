@@ -72,7 +72,7 @@ completion, and you cannot submit an operation twice without an explicit reset.
 
 Here is a minimal example showing the state transitions with a no-op:
 
-```rust
+```
 use std::pin::pin;
 use std::task::Waker;
 use rivio::uring::{prelude::*, op::Nop};
@@ -112,7 +112,7 @@ flight.
 `OpRef` (untyped) is the type actually submitted to the ring, since the ring
 works with heterogeneous operations via `dyn Op`.
 
-```rust
+```
 use rivio::uring::{prelude::*, op::Nop};
 
 // CheckedOpWrapper wraps the operation and tracks its lifecycle
@@ -142,7 +142,7 @@ Putting it all together, here is the complete flow for a read operation:
 
 Here is that flow demonstrated with a real file read:
 
-```rust
+```
 use std::io::Write;
 use std::pin::pin;
 use std::task::Waker;
@@ -216,7 +216,7 @@ a runtime error.
 
 The `Probe` API queries the kernel for supported operations:
 
-```rust
+```
 use rivio::uring::prelude::*;
 use rivio::uring::probe::{Probe, UringOperation};
 
@@ -262,7 +262,7 @@ Syscalls reappear only when:
 
 ### Configuration
 
-```rust
+```
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio::uring::Sqpoll;
@@ -319,7 +319,7 @@ When running multiple executors via `ExecutorPool`, each ring would normally
 spawn its own SQPOLL kernel thread.  With `shared_sqpoll`, all rings share a
 single kernel thread via `IORING_SETUP_ATTACH_WQ`:
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 use rivio::executor::ExecutorPool;
 use rivio::uring::Sqpoll;
@@ -341,7 +341,7 @@ preserving zero-syscall submission under load.
 
 The `#[rivio::pool]` macro also supports this:
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 use rivio::uring::Sqpoll;
 

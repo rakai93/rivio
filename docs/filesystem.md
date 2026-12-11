@@ -20,7 +20,7 @@ waiting for disk.
 The simplest way to open a file is with `File::open` (for reading) or
 `File::create` (for writing with truncation):
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -39,7 +39,7 @@ async fn main() -> rivio::Result<()> {
 
 For more control, use the builder pattern with `File::options()`:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -85,7 +85,7 @@ entire duration of the kernel operation.
 
 For **reads**, you pass a writable buffer and receive it back with the read data:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -112,7 +112,7 @@ async fn main() -> rivio::Result<()> {
 For **writes**, the most common approach is `write_all`, which handles partial
 writes automatically and only returns once the entire buffer has been written:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -138,7 +138,7 @@ For cases where you need control over partial writes (e.g., progress tracking or
 custom retry logic), use the lower-level `write` method. It returns the remaining
 (unconsumed) portion along with the number of bytes written:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -169,7 +169,7 @@ with the same buffer (e.g. transient I/O errors, full disk retries after
 cleanup), you can use the `.recoverable()` adapter to get the write kind back
 unchanged on failure:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 
 #[rivio::main]
@@ -201,7 +201,7 @@ async fn main() -> rivio::Result<()> {
 Without `.recoverable()`, the same code uses the familiar `?` pattern and the
 buffer is simply discarded on error:
 
-```rust
+```
 # use rivio::{prelude::*, fs::File};
 #
 # #[rivio::main]
@@ -222,7 +222,7 @@ For simple use cases where you want to read or write an entire file in one call,
 `rivio::fs::read` and `rivio::fs::write` handle opening, I/O, and closing
 automatically:
 
-```rust
+```
 use rivio::memory::io::IoBuffer;
 
 #[rivio::main]
@@ -251,7 +251,7 @@ I/O), use `File` or `DioFile` directly as shown in the sections below.
 The `statx` method retrieves file metadata (size, timestamps, device info)
 without blocking the executor:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 use rivio::fs::file::{StatxFlags, StatxMask};
 
@@ -272,7 +272,7 @@ async fn main() -> rivio::Result<()> {
 After writing data, `fsync` ensures it reaches persistent storage. This is
 important for crash safety:
 
-```rust
+```
 use rivio::{prelude::*, fs::File};
 use rivio::fs::file::FsyncFlags;
 
@@ -309,7 +309,7 @@ cache. This is essential for:
 Direct I/O requires buffers aligned to the device's logical block size (usually
 512 or 4096 bytes). `DioFile::alloc_dio_buffer()` handles this automatically:
 
-```rust
+```
 use rivio::{prelude::*, fs::DioFile};
 
 #[rivio::main]
@@ -331,7 +331,7 @@ async fn main() -> rivio::Result<()> {
 For writing with direct I/O, use `DioFile::create` or the options builder with
 `.open_dio()`:
 
-```rust
+```
 use rivio::{prelude::*, fs::DioFile};
 
 #[rivio::main]
@@ -362,7 +362,7 @@ async fn main() -> rivio::Result<()> {
 `DioFileStream` reads a file sequentially with concurrent read-ahead, maximizing
 throughput by keeping multiple read operations in flight simultaneously:
 
-```rust
+```
 use std::num::NonZeroUsize;
 use rivio::{prelude::*, fs::{DioFile, DioFileStream}};
 use futures_util::StreamExt;
@@ -400,7 +400,7 @@ that by the time you process one chunk, the next is already available.
 `DioFileSink` accepts buffers and writes them concurrently, automatically
 issuing `fsync` and `ftruncate` when closed:
 
-```rust
+```
 use std::num::NonZeroUsize;
 use rivio::{prelude::*, fs::{DioFile, file_sink::DioFileSink}};
 use futures_util::SinkExt;
@@ -438,7 +438,7 @@ The most powerful pattern combines `DioFileStream` and `DioFileSink` to copy
 files at near-hardware speed. The stream produces buffers with read-ahead while
 the sink writes them with write-behind, keeping the I/O pipeline full:
 
-```rust
+```
 use std::num::NonZeroUsize;
 use rivio::{prelude::*, fs::{DioFile, DioFileStream, file_sink::DioFileSink}};
 use futures_util::{StreamExt, SinkExt};

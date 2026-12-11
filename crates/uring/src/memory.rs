@@ -1,6 +1,6 @@
-//! Memory management for `uring-safe`
+//! Memory management for `rivio-uring`
 //!
-//! `uring-safe` is designed to be very explicit about when memory is allocated
+//! `rivio-uring` is designed to be very explicit about when memory is allocated
 //! and how data is written to or read from it. Thus, there are different structs
 //! in this module that deal with raw memory and writing and reading, respectively.
 //!
@@ -20,7 +20,7 @@
 //!
 //! # Buffers
 //!
-//! In the terminology of `uring-safe`, a buffer is an object that wraps some raw memory container
+//! In the terminology of `rivio-uring`, a buffer is an object that wraps some raw memory container
 //! and provides a safe way to write data into or read data from it without causing undefined behavior
 //! or buffer overflows. This means buffers usually deal with internal cursors and initialized slices
 //! via [`AsRef<[u8]>`], [`bytes::Buf`] and [`bytes::BufMut`].

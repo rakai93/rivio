@@ -43,7 +43,7 @@ The crate is feature-gated: you enable exactly the capabilities you need.
 resolution, TCP connection, optional TLS handshake, and HTTP version
 negotiation:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -60,7 +60,7 @@ async fn main() {
 
 Convenience methods are available for all common HTTP methods:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -79,7 +79,7 @@ async fn main() {
 
 Append headers to any request before sending:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -97,7 +97,7 @@ async fn main() {
 The `json` feature provides traits for ergonomic JSON handling on both client
 and server:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[derive(serde::Serialize)]
@@ -130,7 +130,7 @@ async fn main() {
 On the server side, `JsonBody` and `JsonResponseBody` are available on
 `IncomingRequest` and `ResponseBuilder` respectively:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -148,7 +148,7 @@ async fn handler(
 
 The `form` feature provides traits for form-encoded bodies:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[derive(serde::Serialize)]
@@ -169,7 +169,7 @@ async fn main() {
 On the server side, use `FormBody` on incoming requests and `FormResponseBody`
 on `ResponseBuilder`:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[derive(serde::Deserialize)]
@@ -190,7 +190,7 @@ async fn handler(
 
 For file uploads and mixed-content forms, use `MultipartBuilder`:
 
-```rust,no_run
+```no_run
 use rivio::memory::io::IoBuffer;
 use rivio_http::prelude::*;
 
@@ -224,7 +224,7 @@ async fn main() {
 
 `Part` can be constructed directly for custom headers:
 
-```rust,no_run
+```no_run
 use rivio::memory::io::IoBuffer;
 use rivio_http::body::outgoing::{MultipartBuilder, Part};
 
@@ -248,7 +248,7 @@ async fn main() {
 When the `tls` feature is enabled, the client automatically negotiates TLS
 for `https://` URIs:
 
-```rust,no_run
+```no_run
 use std::sync::Arc;
 
 use rivio_http::prelude::*;
@@ -283,7 +283,7 @@ The client uses a type-state pattern for TLS policy:
 
 Force HTTPS-only via `ClientBuilder::https_only()`:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -308,7 +308,7 @@ Enable connection pooling to reuse connections across requests. Idle HTTP/1.1
 sockets are cached per origin, and HTTP/2 connections are multiplexed
 automatically:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -339,7 +339,7 @@ For explicit connection management — or when sending non-`Clone` body types
 like `Multipart` or `StreamBody` — use `Client::connection()` to acquire
 a sequential handle:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -376,7 +376,7 @@ operate on a fixed connection.
 Both `Client::request` and `Connection::request` support `send_with_retry`
 for automatic retry with backoff:
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 
 use rivio_http::prelude::*;
@@ -411,7 +411,7 @@ retried. The retry attempt counter is shared across all hops.
 
 The client automatically follows HTTP redirects (301, 302, 303, 307, 308):
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 use rivio_http::client::RedirectPolicy;
 
@@ -451,7 +451,7 @@ Redirect behavior:
 For protocols that start with an HTTP handshake and then switch to a
 different wire format (e.g. WebSocket), use `Connection::upgrade()`:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 use rivio_http::body::outgoing::BoxBody;
 use rivio_http::request_builder::{RequestBuilder, split_uri};
@@ -493,7 +493,7 @@ contains the full response head for inspection.
 For concurrent requests over a single HTTP/2 connection, use
 `Client::multiplexed_connection()`:
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 
 #[rivio::main]
@@ -527,7 +527,7 @@ until a stream slot is freed (when a response body is dropped).
 When a server sends `PUSH_PROMISE` frames, the client can accept or reject
 each push via a user-provided service:
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 
 use rivio_http::prelude::*;
@@ -562,7 +562,7 @@ SETTINGS and rejects all pushes.
 The `cookie-store` feature provides automatic cookie management following
 [RFC 6265](https://datatracker.ietf.org/doc/html/rfc6265):
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 use rivio_http::client::layer::CookieLayer;
 
@@ -590,7 +590,7 @@ The cookie layer:
 
 Custom cookie stores can implement the `CookieStore` trait:
 
-```rust,no_run
+```no_run
 use std::rc::Rc;
 
 use rivio_http::prelude::*;
@@ -619,7 +619,7 @@ establishment (DNS + TCP + TLS + ALPN). They only run when a new
 connection is created, not on every request. Use cases: connect timeouts,
 connect retries.
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 
 use rivio_http::prelude::*;
@@ -677,7 +677,7 @@ in-flight requests across *all* connections from the same `Client` — not
 per-connection. The per-connection stream limit for HTTP/2 is handled
 separately by `MultiplexedConnection`'s semaphore.
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 use rivio_service::layer::ConcurrencyLimitLayer;
 
@@ -703,7 +703,7 @@ async fn main() {
 when the request does not already contain the corresponding header name.
 Per-request headers always take precedence.
 
-```rust,no_run
+```no_run
 use rivio_http::prelude::*;
 use rivio_http::client::layer::DefaultHeadersLayer;
 use rivio_http::headers::OwnedHeaders;
@@ -737,7 +737,7 @@ it in their own `DefaultHeadersLayer`.
 
 Fine-tune HTTP/1.1 protocol behavior via the builder:
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 
 use rivio_http::prelude::*;
@@ -786,7 +786,7 @@ types (`Multipart`, `StreamBody`, `FileSend`) must be sent via a
 
 ### Basic Server Setup
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 use std::net::Ipv4Addr;
 
@@ -838,7 +838,7 @@ to call (see [TLS & kTLS](tls.md) for details).
 The server uses `rivio_service::Service` for both the accept and connection
 layers. The `service_fn` helper wraps an async function:
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 
 use rivio::net::TcpStream;
@@ -858,7 +858,7 @@ async fn main() {
 
 The `router` feature provides a regex-based router with dynamic dispatch:
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 
 use rivio::prelude::*;
@@ -900,7 +900,7 @@ requests by default.
 `CatchErrorsLayer` converts fallible services into infallible ones by
 mapping errors to HTTP responses:
 
-```rust,no_run
+```no_run
 use std::io;
 
 use rivio::net::TcpStream;
@@ -925,7 +925,7 @@ async fn main() {
 
 For production deployments, run one executor per CPU core:
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 use std::io;
 use std::net::Ipv4Addr;
@@ -966,7 +966,7 @@ With `SO_REUSEPORT`, the kernel distributes incoming connections across threads.
 Enable `Http1Config::allow_upgrades` so that `serve_http1` returns the
 extracted socket when a handler responds with `101 Switching Protocols`:
 
-```rust,no_run
+```no_run
 use std::convert::Infallible;
 
 use rivio::close_guard::CloseGuard;

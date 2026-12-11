@@ -16,7 +16,7 @@
 //!
 //! # Examples
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use std::rc::Rc;
 //! use rivio_http::prelude::*;
 //! use rivio_http::client::layer::CookieLayer;
@@ -282,7 +282,7 @@ impl CookieStore for MemoryCookieStore {
 ///
 /// # Examples
 ///
-/// ```rust,no_run
+/// ```no_run
 /// use std::rc::Rc;
 /// use rivio_http::prelude::*;
 /// use rivio_http::client::layer::{CookieLayer, MemoryCookieStore};

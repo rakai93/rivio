@@ -18,7 +18,7 @@
 //! `drive_once` does not accept a timeout parameter. Instead, race the entire
 //! call against a timer at the call site:
 //!
-//! ```rust,no_run
+//! ```no_run
 //! # use rivio_codec::BufAccumulator;
 //! # use rivio_codec::parser::{Decoder, DecodeResult, drive_once::drive_once};
 //! # use error_stack::Report;

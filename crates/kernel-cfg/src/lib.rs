@@ -1,7 +1,7 @@
 //! Kernel version detection and cfg flag emission for the rivio ecosystem.
 //!
 //! This crate is intended to be used as a **build-dependency**. Any crate that needs
-//! `kernel_*` cfg flags — including `uring-safe`, `rivio`, and user crates — should
+//! `kernel_*` cfg flags — including `rivio` and user crates — should
 //! call [`emit_kernel_cfg_flags`] in its `build.rs`:
 //!
 //! ```no_run
@@ -28,6 +28,11 @@
 //!
 //! Flags are cumulative: targeting 6.13 emits all of `kernel_5_6`, `kernel_5_19`,
 //! `kernel_6_0`, `kernel_6_1`, `kernel_6_9`, `kernel_6_11`, and `kernel_6_13`.
+//!
+//! # `latest` value
+//!
+//! When setting `RIVIO_KERNEL_VERSION` to `latest`, all kernel-version gated features
+//! will be available.
 //!
 //! # Version Detection
 //!
@@ -93,6 +98,11 @@ pub const MILESTONES: &[Milestone] = &[
     },
 ];
 
+/// Returns the latest known milestone's version.
+const fn latest_version() -> &'static str {
+    MILESTONES.last().unwrap().version
+}
+
 /// Minimum supported kernel version. Below this, a `kernel_too_old` flag is emitted.
 pub const MINIMUM_VERSION: &str = "5.6";
 
@@ -139,8 +149,15 @@ pub fn emit_kernel_cfg_flags() {
 }
 
 fn detect_kernel_version() -> String {
+    if std::env::var("DOCS_RS").is_ok() {
+        return latest_version().to_string();
+    }
+
     // Priority 1: environment variable override
     if let Ok(ver) = std::env::var("RIVIO_KERNEL_VERSION") {
+        if ver == "latest" {
+            return latest_version().to_string();
+        }
         return ver;
     }
 

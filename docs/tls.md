@@ -86,7 +86,7 @@ on the socket are transparently encrypted/decrypted by the kernel.
 
 `TlsStream::handshake()` performs a client-side TLS handshake:
 
-```rust,no_run
+```no_run
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -132,7 +132,7 @@ async fn main() {
 
 For server-side TLS, use `TlsStream::accept()`:
 
-```rust,no_run
+```no_run
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -169,7 +169,7 @@ during the handshake. Common values:
 
 After the handshake, check what was negotiated:
 
-```rust,no_run
+```no_run
 use rivio_ktls::TlsStream;
 use rivio_ktls::rustls::client::ClientConnectionData;
 use rivio::net::TcpStream;

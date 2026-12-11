@@ -18,14 +18,18 @@
 //!
 //! # Quick start
 //!
-//! ```
+//! ```no_run
 //! use rivio_http::prelude::*;
 //!
-//! #[rivio::main]
-//! async fn main() {
-//!     let client = Client::new();
-//!     // Use client.request(method, uri).send(body) to make HTTP requests.
-//! }
+//! # #[rivio::main]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let client = Client::new();
+//!
+//! // Build request first including Method, URL, headers and more
+//! let response = client.get("https://some.url.com/hello").send(Empty).await?;
+//! assert_eq!(response.status(), StatusCode::OK);
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! # Error handling

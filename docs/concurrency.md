@@ -36,7 +36,7 @@ overhead of task spawning is unnecessary.
 
 Polls multiple futures concurrently and returns all results as a tuple:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::join;
 
@@ -52,7 +52,7 @@ async fn main() {
 Like `join!` but for fallible futures. Returns `Err` immediately if any branch
 fails:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::try_join;
 
@@ -72,7 +72,7 @@ Polls multiple futures concurrently and resolves to the result of the first
 to complete. Uses **randomized** polling order to prevent starvation. Requires
 futures to implement `FusedFuture` (use `.fuse()`):
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::select;
 use futures_util::FutureExt;
@@ -93,7 +93,7 @@ Like `select!` but polls branches **in declaration order**. The first branch
 always has priority — use this when you intentionally want a specific branch to
 win when multiple are ready simultaneously:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::select_biased;
 use futures_util::FutureExt;
@@ -117,7 +117,7 @@ where applicable. This means they work directly with `select!` and
 For unnamed futures returned by `async fn` (e.g. `signal::shutdown()`), call
 `.fuse()` from `futures_util::FutureExt` to satisfy the `FusedFuture` bound:
 
-```rust
+```
 use futures_util::FutureExt;
 
 let mut shutdown = rivio::signal::shutdown().fuse();
@@ -132,7 +132,7 @@ along with its index. Uses **round-robin** polling order for fairness.
 
 Remaining futures are dropped (cancelled) when the winner resolves:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::select_vec;
 use std::future::ready;
@@ -152,7 +152,7 @@ async fn main() {
 Polls all futures concurrently and returns results in **input order** once all
 complete:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::join_vec;
 use std::future::ready;
@@ -170,7 +170,7 @@ async fn main() {
 Like `join_vec` but for fallible futures. Returns `Err` immediately on the first
 failure, dropping (cancelling) remaining futures:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::try_join_vec;
 use std::future::ready;

@@ -47,7 +47,7 @@ implementing it guarantees that its memory region **never moves, grows, or shrin
 This is critical because `io_uring` stores raw pointers to buffers in submission
 queue entries — if the memory moved, the kernel would read or write garbage.
 
-```rust
+```
 use rivio::uring::memory::StableRawSlice;
 use rivio::uring::memory::boxed_slice::BoxedRawSlice;
 
@@ -67,7 +67,7 @@ ensuring the allocation is pinned and cannot be moved.
 You can create one directly or convert standard Rust types using the
 `IntoStableRawSlice` trait:
 
-```rust
+```
 use rivio::uring::memory::{IntoStableRawSlice, StableRawSlice};
 use rivio::uring::memory::boxed_slice::BoxedRawSlice;
 
@@ -99,7 +99,7 @@ into the parent allocation. Splitting is an unsafe operation (the caller must
 ensure chunks don't overlap), so it is used internally by higher-level
 abstractions like `Group` and `Allocator` rather than called directly:
 
-```rust
+```
 use rivio::uring::memory::provided_buffer::Group;
 
 // Group splits a 4096-byte BoxedRawSlice into 8 chunks of 512 bytes each.
@@ -129,7 +129,7 @@ read/write semantics. It tracks three regions within the underlying memory:
 
 The `Cursor` implements `bytes::Buf` (for reading) and `bytes::BufMut` (for writing):
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::uring::memory::cursor::Cursor;
 
@@ -160,7 +160,7 @@ When you pass a `Cursor` to an io_uring read operation, the kernel writes data
 into the `remaining_mut` region. On completion, `advance_mut` is called to mark
 those bytes as initialized:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::uring::memory::cursor::Cursor;
 
@@ -182,7 +182,7 @@ assert_eq!(cursor.remaining_mut(), 54);
 
 After processing data, you can reset the cursor to reuse the underlying memory:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::uring::memory::cursor::Cursor;
 
@@ -210,7 +210,7 @@ instead of a raw pointer, allowing the kernel to skip the page table walk.
 A `RegisteredSlice<S>` wraps any `StableRawSlice` and attaches a registration
 index to it:
 
-```rust
+```
 use rivio::uring::memory::StableRawSlice;
 use rivio::uring::memory::registered_slice::{Registered, RegisteredSlice};
 
@@ -233,7 +233,7 @@ This is used internally by the executor's I/O memory allocator: it registers one
 large memory region, then hands out `RegisteredChunk`s from it. Each chunk can
 reference the shared index when communicating with the kernel.
 
-```rust
+```
 use rivio::uring::memory::registered_slice::{Registered, RegisteredSlice};
 use rivio::uring::memory::SplittableRawSlice;
 
@@ -250,7 +250,7 @@ A `Cursor<B>` propagates the `Registered` trait from its inner slice. This means
 you can create a registered cursor that gives you buffer read/write semantics
 **and** the kernel fast-path:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::uring::memory::cursor::Cursor;
 use rivio::uring::memory::registered_slice::{Registered, RegisteredSlice};
@@ -284,7 +284,7 @@ the kernel. When a multishot operation completes, the kernel picks a buffer from
 the group, fills it, and tells the application which chunk was used (via the
 buffer ID in the CQE).
 
-```rust
+```
 use rivio::uring::memory::provided_buffer::Group;
 
 // Create a group: 4096 bytes total, divided into 512-byte chunks
@@ -336,7 +336,7 @@ cursors directly. `IoBuffer` combines everything:
 
 ### Creating IoBuffers
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::memory::io::IoBuffer;
 
@@ -351,7 +351,7 @@ assert_eq!(buf.chunk(), b"hello world");
 When an executor is configured with pre-registered I/O memory, `IoBuffer`
 automatically allocates from the registered pool:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::prelude::*;
 
@@ -373,7 +373,7 @@ async fn main() {
 
 Outside an executor context, `IoBuffer` falls back to heap allocation:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::memory::io::IoBuffer;
 
@@ -390,7 +390,7 @@ assert_eq!(buf.chunk(), b"heap data");
 
 Reuse a buffer without reallocating:
 
-```rust
+```
 use bytes::{Buf, BufMut};
 use rivio::memory::io::IoBuffer;
 
@@ -407,7 +407,7 @@ assert_eq!(buf.remaining_mut(), 9);  // full capacity restored
 Some operations have specific alignment or size constraints (e.g., direct I/O
 requires page-aligned buffers). `IoRequirements` expresses these constraints:
 
-```rust
+```
 use rivio::memory::io::IoRequirements;
 use rivio::utils::PowerOfTwo;
 

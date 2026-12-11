@@ -7,7 +7,7 @@
 //!
 //! # Examples
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use rivio_http::prelude::*;
 //! use rivio_http::client::RedirectPolicy;
 //!

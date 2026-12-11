@@ -36,7 +36,7 @@ functionality or integration into other ecosystems:
 
 ## Quick Start
 
-```rust,no_run
+```no_run
 use rivio::prelude::*;
 
 fn main() -> rivio::Result<()> {

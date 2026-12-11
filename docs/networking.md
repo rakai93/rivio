@@ -19,7 +19,7 @@ receiving many messages without resubmitting).
 A `TcpListener` binds to a local address and accepts incoming TCP connections.
 Bind to port 0 to let the OS assign an ephemeral port:
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use rivio::uring::{Ipv4SocketAddr, op::{AcceptFlags, SendFlags, RecvFlags}};
@@ -56,7 +56,7 @@ async fn main() -> rivio::Result<()> {
 `TcpStream` represents a connected TCP socket. Create one by connecting to a
 remote address, or receive one from `TcpListener::accept`:
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use rivio::uring::{Ipv4SocketAddr, op::{AcceptFlags, SendFlags, RecvFlags, using_buf}};
@@ -101,7 +101,7 @@ sender's address.
 
 The most common UDP pattern: send to an address, receive from any sender:
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::UdpSocket};
 use rivio::uring::{Ipv4SocketAddr, memory::cursor::Cursor};
@@ -135,7 +135,7 @@ async fn main() -> rivio::Result<()> {
 For repeated communication with a single peer, connect the socket to avoid
 specifying the address on every send:
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::UdpSocket};
 use rivio::uring::{Ipv4SocketAddr, op::{SendFlags, RecvFlags, using_buf, using_buf_mut}};
@@ -173,7 +173,7 @@ Like file operations, socket operations use buffer ownership passing:
 This design ensures buffers remain valid for the entire duration of the kernel
 operation and avoids unnecessary copies.
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use rivio::uring::{Ipv4SocketAddr, op::{AcceptFlags, SendFlags, RecvFlags}};
@@ -214,7 +214,7 @@ For high-frequency operations on hot sockets, promote them to the kernel's
 fixed file descriptor table. This avoids per-operation `fget`/`fput` overhead
 in the kernel (saving approximately 10ns per I/O operation):
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use rivio::uring::{Ipv4SocketAddr, op::{AcceptFlags, SendFlags, RecvFlags}};
@@ -251,7 +251,7 @@ Multishot accept submits a single SQE to the kernel that handles multiple
 incoming connections. Each connection produces a completion event, and the
 operation continues until the kernel signals termination (missing `MORE` flag):
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use futures_util::StreamExt;
@@ -303,7 +303,7 @@ For receiving many messages without resubmitting, use `recv_many` with a provide
 buffer group. The kernel picks buffers from the group as data arrives, and buffers
 are automatically returned to the group when dropped:
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream}};
 use futures_util::{StreamExt, TryStreamExt};
@@ -360,7 +360,7 @@ sockets into `Stream` (for receiving) and `Sink` (for sending):
 These adapters compose with other `futures` combinators for building data
 pipelines.
 
-```rust
+```
 use std::net::Ipv4Addr;
 use rivio::{prelude::*, net::{TcpListener, TcpStream, socket_recv_stream::SocketRecvStream, socket_send_sink::SocketSendSink}};
 use futures_util::{StreamExt, SinkExt, TryStreamExt};
@@ -403,7 +403,7 @@ Every chainable I/O operation can be given a kernel-level timeout. If the
 operation does not complete within the specified duration, the kernel cancels it
 and the future resolves with an error:
 
-```rust
+```
 use std::{net::Ipv4Addr, time::Duration};
 use rivio::{prelude::*, net::{TcpListener, TcpStream}, time::Timer};
 use rivio::uring::{Ipv4SocketAddr, op::{AcceptFlags, RecvFlags}};

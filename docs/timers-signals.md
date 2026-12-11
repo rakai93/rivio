@@ -23,7 +23,7 @@ This means:
 `Timer` is a future that resolves after a given duration. The free function
 `sleep` is an alias:
 
-```rust
+```
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio::time::{Timer, sleep};
@@ -49,7 +49,7 @@ A pinned `Timer` can be reset to a new duration without reallocation. This is
 useful in read loops where you want to restart an idle timeout after each
 successful receive:
 
-```rust,no_run
+```no_run
 use std::pin::pin;
 use std::time::Duration;
 use rivio::prelude::*;
@@ -69,7 +69,7 @@ async fn main() {
 waits for the next tick. The free function `interval()` is a convenience
 constructor:
 
-```rust,no_run
+```no_run
 use std::pin::pin;
 use std::time::Duration;
 use rivio::prelude::*;
@@ -98,7 +98,7 @@ For applying deadlines to specific I/O operations (e.g., "this recv must
 complete within 5 seconds"), use the `.timeout()` combinator from the
 [Chainable](async-bridge.md) trait:
 
-```rust
+```
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio::op_future::NopFuture;
@@ -124,7 +124,7 @@ is returned.
 For applying a deadline to any async computation (not just a single I/O
 operation), use `timeout()`:
 
-```rust
+```
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio::time::{timeout, TimedOut};
@@ -186,7 +186,7 @@ events processed through the same io_uring completion flow as everything else.
 
 The simplest API for graceful shutdown:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::signal;
 
@@ -212,7 +212,7 @@ async fn main() {
 
 For fine-grained control, create a `Signal` instance directly:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::signal::{Signal, SignalKind};
 
@@ -248,7 +248,7 @@ persists even after the `Signal` is dropped. This means:
 The standard pattern combines signal handling with a server loop using
 `select_biased!`:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::{select_biased, signal};
 use futures_util::FutureExt;

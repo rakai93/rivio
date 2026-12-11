@@ -22,6 +22,7 @@
 //!     let mut addrs = resolver.resolve("localhost", 80);
 //!     while let Some(result) = addrs.next().await {
 //!         let addr: SocketAddr = result.unwrap();
+//!         assert!(addr.ip().is_loopback());
 //!         assert!(addr.port() == 80);
 //!     }
 //! }).unwrap();

@@ -40,7 +40,7 @@ It handles the entire lifecycle automatically:
 Here is the simplest possible example using `NopFuture`, which wraps a no-op
 io_uring operation and resolves to a given value:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::op_future::NopFuture;
 
@@ -94,7 +94,7 @@ additional userspace roundtrips are needed between operations.
 first poll. If the first operation fails, subsequent ones receive `-ECANCELED`
 from the kernel automatically.
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::op_future::NopFuture;
 
@@ -112,7 +112,7 @@ async fn main() {
 Chains nest naturally via repeated `.chain()` calls. The result type nests
 as left-associated tuples:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::op_future::NopFuture;
 
@@ -148,7 +148,7 @@ Two outcomes are possible:
 
 This is entirely kernel-level -- no userspace timer threads or polling overhead.
 
-```rust
+```
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio::op_future::NopFuture;
@@ -171,7 +171,7 @@ so the timeout is cancelled and the result is returned normally.
 All single-operation rivio futures implement the `Chainable` trait, which
 provides the `.chain()` and `.timeout()` combinators:
 
-```rust,no_run
+```no_run
 use std::future::Future;
 use std::time::Duration;
 use rivio::prelude::*;

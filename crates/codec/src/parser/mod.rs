@@ -9,7 +9,7 @@
 //! A decoder inspects a [`BufAccumulator`] and either produces a frame or signals
 //! that more data is needed:
 //!
-//! ```rust
+//! ```
 //! use error_stack::Report;
 //! use rivio::memory::io_view::IoBufferView;
 //! use rivio_codec::BufAccumulator;
@@ -66,7 +66,7 @@
 //! [`FramedRecv`](framed_recv::FramedRecv) wraps an async receive stream and a decoder
 //! into a [`Stream`](futures_util::Stream) of decoded frames:
 //!
-//! ```rust
+//! ```
 //! use rivio_codec::parser::framed_recv::FramedRecv;
 //! # use rivio_codec::parser::{DecodeResult, Decoder};
 //! # use rivio_codec::BufAccumulator;

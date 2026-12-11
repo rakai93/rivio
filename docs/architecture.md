@@ -73,7 +73,7 @@ All major types (Executor, files, sockets, buffers) are `!Send` and `!Sync`.
 They cannot be moved or shared between threads. This is enforced at compile
 time — Rust's type system prevents accidental cross-thread use.
 
-```rust
+```
 use rivio::prelude::*;
 
 // Executor uses Rc internally, making it cheaply clonable but thread-local.

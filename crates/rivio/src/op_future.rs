@@ -1,6 +1,6 @@
 //! Single-shot `io_uring` operation wrapped as a Rust [`Future`].
 //!
-//! Provides [`OpFuture`] which bridges the uring-safe operation lifecycle with `async`/`await`.
+//! Provides [`OpFuture`] which bridges the `rivio-uring` operation lifecycle with `async`/`await`.
 //! The operation is stored inline (no heap allocation) and the ring's slab holds only a raw
 //! pointer plus a waker. If the future is dropped while the operation is still in-flight, the
 //! slab slot is transitioned to a cancelled tombstone that absorbs residual CQEs.

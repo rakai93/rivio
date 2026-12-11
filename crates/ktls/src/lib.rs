@@ -120,6 +120,9 @@ mod handshake;
 #[cfg(kernel_6_1)]
 pub(crate) mod recv_many;
 
+#[cfg(all(feature = "aws_lc_rs", feature = "ring"))]
+compile_error!("either `aws_lc_rc` or `ring` should be enabled, not both");
+
 /// Install or get a default process-wide crypto provider.
 ///
 /// The implementation depends on the crate features.

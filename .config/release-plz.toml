@@ -5,7 +5,7 @@ git_tag_name = "v{{ version }}"
 git_release_enable = false
 pr_branch_prefix = "release/"
 pr_draft = true
-publish_all_features = true
+publish_features = ["full"]
 
 [changelog]
 body = """

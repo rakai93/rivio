@@ -5,7 +5,6 @@ git_tag_name = "v{{ version }}"
 git_release_enable = false
 pr_branch_prefix = "release/"
 pr_draft = true
-publish_features = ["full"]
 
 [changelog]
 body = """
@@ -32,3 +31,16 @@ name = "rivio"
 git_tag_enable = true
 git_tag_name = "v{{ version }}"
 git_release_enable = true
+publish_features = ["full"]
+
+[[package]]
+name = "rivio-http"
+publish_features = ["full"]
+
+[[package]]
+name = "rivio-ktls"
+publish_features = ["aws_lc_rs"]
+
+[[package]]
+name = "rivio-service"
+publish_features = ["full"]

@@ -1,7 +1,7 @@
 //! Kernel version detection and cfg flag emission for the rivio ecosystem.
 //!
 //! This crate is intended to be used as a **build-dependency**. Any crate that needs
-//! `kernel_*` cfg flags — including `uring-safe`, `rivio`, and user crates — should
+//! `kernel_*` cfg flags — including `rivio` and user crates — should
 //! call [`emit_kernel_cfg_flags`] in its `build.rs`:
 //!
 //! ```no_run

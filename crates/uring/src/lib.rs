@@ -132,7 +132,7 @@
 
 #[cfg(kernel_too_old)]
 compile_error!(
-    "uring-safe requires Linux kernel >= 5.6. \
+    "rivio-uring requires Linux kernel >= 5.6. \
      Set RIVIO_KERNEL_VERSION=5.6 or higher, or build on a supported kernel."
 );
 

@@ -15,14 +15,15 @@
 //!
 //! # Examples
 //!
-//! ```rust
-//! # use rivio::prelude::*;
+//! ```
+//! use rivio::prelude::*;
 //! use rivio_rayon::spawn_rayon;
+//! use rayon::prelude::*;
 //!
 //! #[rivio::main]
 //! async fn main() {
 //!     let result = spawn_rayon(|| {
-//!         (0..1_000_000u64).sum::<u64>()
+//!         (0..1_000_000u64).into_par_iter().sum::<u64>()
 //!     }).await;
 //!
 //!     assert_eq!(result, Ok(499_999_500_000));
@@ -43,7 +44,7 @@ assert_impl_all!(BlockingHandle<i32>: Send);
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// use rivio_rayon::spawn_rayon;
 ///
@@ -51,7 +52,7 @@ assert_impl_all!(BlockingHandle<i32>: Send);
 /// async fn main() {
 ///     let hash = spawn_rayon(|| {
 ///         // CPU-bound work runs on rayon's threadpool
-///         (0..1000u64).fold(0u64, |acc, x| acc.wrapping_add(x * x))
+///         (0..1000u64).into_par_iter().fold(0u64, |acc, x| acc.wrapping_add(x * x))
 ///     }).await;
 ///
 ///     assert_eq!(hash, Ok(332_833_500));
@@ -80,7 +81,7 @@ where
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// use rivio_rayon::spawn_rayon_on;
 ///
@@ -121,7 +122,7 @@ where
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// use rivio_rayon::par_iter;
 /// use rayon::prelude::*;

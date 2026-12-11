@@ -7,7 +7,7 @@
 //!
 //! # Examples
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use rivio_http::prelude::*;
 //! use rivio_http::client::layer::DefaultHeadersLayer;
 //! use rivio_http::headers::OwnedHeaders;
@@ -43,7 +43,7 @@ use crate::headers::OwnedHeaders;
 ///
 /// # Examples
 ///
-/// ```rust,no_run
+/// ```no_run
 /// use rivio_http::prelude::*;
 /// use rivio_http::client::layer::DefaultHeadersLayer;
 /// use rivio_http::headers::OwnedHeaders;

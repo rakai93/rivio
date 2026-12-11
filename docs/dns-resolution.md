@@ -28,7 +28,7 @@ configurable timeouts and retries, and automatically caches results.
 
 ### Builder Configuration
 
-```rust,no_run
+```no_run
 use std::time::Duration;
 use rivio::prelude::*;
 use rivio_dns::{AsyncResolver, DnsResolver};
@@ -71,7 +71,7 @@ on the first insert.
 
 ### Automatic Lifecycle
 
-```rust
+```
 use rivio::prelude::*;
 use rivio_dns::DnsCache;
 
@@ -114,7 +114,7 @@ Resolves hostnames using the operating system's `getaddrinfo`. This blocks the
 calling thread, so it is best suited for simple tools or environments where
 async UDP is unavailable.
 
-```rust,no_run
+```no_run
 use rivio::prelude::*;
 use rivio_dns::{DnsResolver, SystemResolver};
 use futures_util::StreamExt;
@@ -134,7 +134,7 @@ async fn main() {
 Maps hostnames to addresses at compile time. Useful in tests to avoid network
 dependencies:
 
-```rust
+```
 use std::net::{IpAddr, Ipv4Addr};
 use rivio::executor::Executor;
 use rivio_dns::{DnsResolver, FixedResolver};

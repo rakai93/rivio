@@ -34,7 +34,7 @@ use crate::{
 /// contract of [`StableRawSlice`]: pointers into the slice remain valid for the entire
 /// lifetime of the box.
 ///
-/// [`BoxedRawSlice`] is the canonical way to allocate owned raw memory in `uring-safe`.
+/// [`BoxedRawSlice`] is the canonical way to allocate owned raw memory in `rivio-uring`.
 /// It can be split into non-overlapping [`BorrowedRawSlice`] sub-views via
 /// [`SplittableRawSlice::chunk`].
 ///

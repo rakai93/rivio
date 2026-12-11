@@ -16,7 +16,7 @@
 //!
 //! # Example
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use std::convert::Infallible;
 //!
 //! use rivio::prelude::*;

@@ -77,7 +77,7 @@ impl IoRequirements {
 ///
 /// `IoMemory` implements [`rivio_uring::memory::StableRawSlice`] and
 /// [`rivio_uring::memory::SplittableRawSlice`], so it can be used directly with `io_uring`
-/// operations via the uring-safe abstraction layer.
+/// operations via the `rivio-uring` abstraction layer.
 ///
 /// Callers should typically use [`IoBuffer`] rather than `IoMemory` directly. `IoBuffer`
 /// wraps an `IoMemory` in a [`rivio_uring::memory::cursor::Cursor`] and implements the

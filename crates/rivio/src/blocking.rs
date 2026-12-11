@@ -21,7 +21,7 @@
 //!
 //! # Examples
 //!
-//! ```rust
+//! ```
 //! # use rivio::prelude::*;
 //! #[rivio::main]
 //! async fn main() {
@@ -36,7 +36,7 @@
 //!
 //! Using [`blocking_handle`] for custom thread pool integration:
 //!
-//! ```rust
+//! ```
 //! # use rivio::prelude::*;
 //! use rivio::blocking::blocking_handle;
 //!
@@ -117,7 +117,7 @@ impl<T> Drop for BlockingHandle<T> {
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// use rivio::blocking::blocking_handle;
 ///
@@ -212,7 +212,7 @@ struct Mutable<T> {
 ///
 /// Use this to integrate custom thread pools:
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// use rivio::blocking::blocking_handle;
 ///
@@ -262,7 +262,7 @@ pub fn blocking_handle<T: Send + 'static>() -> (BlockingHandle<T>, BlockingCompl
 ///
 /// # Examples
 ///
-/// ```rust
+/// ```
 /// # use rivio::prelude::*;
 /// #[rivio::main]
 /// async fn main() {

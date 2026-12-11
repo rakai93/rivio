@@ -3,8 +3,7 @@
 //! This crate exists solely to run doctests against the markdown files in `docs/`.
 //! It depends on all workspace crates so that examples can reference any public API.
 //!
-//! Blocks marked ` ```rust,no_run ` are compiled (but not executed) by `cargo test --doc`.
-//! Blocks marked ` ```rust,ignore ` are skipped entirely.
+//! Blocks marked ` ```no_run ` are compiled (but not executed) by `cargo test --doc`.
 //!
 //! Run with:
 //! ```sh

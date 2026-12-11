@@ -20,7 +20,7 @@ runtime.
 
 The simplest way is `Executor::new()`, which uses sensible defaults:
 
-```rust
+```
 use rivio::prelude::*;
 
 let executor = Executor::new().unwrap();
@@ -29,7 +29,7 @@ let executor = Executor::new().unwrap();
 For more control, use the builder pattern to configure I/O memory, ring size,
 and behavior flags:
 
-```rust
+```
 use rivio::prelude::*;
 
 let executor = Executor::builder()
@@ -52,7 +52,7 @@ let executor = Executor::builder()
 `block_on` is the bridge between synchronous and asynchronous worlds. It takes
 a future and runs it to completion, blocking the current thread until done:
 
-```rust
+```
 use rivio::prelude::*;
 
 let executor = Executor::new().unwrap();
@@ -69,7 +69,7 @@ registration) can fail independently of the user's future.
 Tasks are independent units of async work running concurrently within a single
 thread. Spawn them with `rivio::spawn()`:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -81,7 +81,7 @@ async fn main() {
 
 You can spawn many tasks that run concurrently:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -101,7 +101,7 @@ Dropping a `TaskHandle` **cancels** the task — its future will be dropped on t
 next executor poll cycle. To keep a task running without holding its handle, call
 `.detach()`:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -114,7 +114,7 @@ async fn main() {
 Calling `.cancel()` is equivalent to dropping the handle, but makes the intent
 explicit:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -130,7 +130,7 @@ async fn main() {
 completion order. It implements [`Stream`], so results are consumed via
 [`StreamExt::next`]. Dropping the set cancels all remaining tasks:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::task_set::TaskSet;
 use futures_util::StreamExt;
@@ -160,7 +160,7 @@ results available, or `try_next()` to poll for results without waiting.
 
 `yield_now()` returns control to the executor, allowing other tasks to run:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -210,7 +210,7 @@ and other non-I/O futures are unaffected.
 The default budget of 128 operations matches tokio's default and provides a good
 balance between fairness and throughput. Customize it via the builder:
 
-```rust
+```
 use rivio::prelude::*;
 
 let executor = Executor::builder()
@@ -224,7 +224,7 @@ let executor = Executor::builder()
 For latency-critical paths where yielding mid-stream would add unacceptable
 overhead, wrap the future in `unconstrained()`:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -251,7 +251,7 @@ eviction, periodic metrics flushing, heartbeat timers — but should not prevent
 
 `spawn_background` creates such a task:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -290,7 +290,7 @@ weights, giving higher-priority groups lower scheduling latency.
 
 ### Creating task queues
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -346,7 +346,7 @@ user-created queues.
 
 Each queue can override the executor-wide preemption budget:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -372,7 +372,7 @@ regardless of their share weight (e.g. health checks with minimal CPU needs).
 Marking a queue as latency-sensitive ensures it is always drained before
 non-sensitive queues, regardless of vruntime:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -418,7 +418,7 @@ a future that resolves when the work completes.
 Each call spawns a fresh thread. No thread pool is maintained — this is
 appropriate for infrequent blocking operations:
 
-```rust
+```
 use rivio::prelude::*;
 
 #[rivio::main]
@@ -438,7 +438,7 @@ For high-frequency offloading, use `blocking_handle` with a user-managed thread
 pool (e.g., rayon). It returns a future/completer pair — the completer can be
 sent to any thread:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::blocking::blocking_handle;
 
@@ -511,7 +511,7 @@ Flags control executor behavior:
 For high-throughput servers, run one executor per OS thread. Each thread is
 fully independent — no shared state, no contention:
 
-```rust
+```
 use rivio::prelude::*;
 
 // Each thread gets its own executor and io_uring ring
@@ -539,7 +539,7 @@ load-balances incoming connections) or application-level partitioning.
 For multi-threaded deployments, `ExecutorPool` encapsulates the thread-per-core
 pattern with proper configuration, thread naming, and CPU affinity:
 
-```rust
+```
 use rivio::executor::ExecutorPool;
 
 ExecutorPool::builder()
@@ -576,7 +576,7 @@ For graceful shutdown, use [`rivio::signal::shutdown()`] which awaits
 `SIGINT` or `SIGTERM` asynchronously via `io_uring`. Because each thread
 runs its own executor, each thread creates its own signal listener:
 
-```rust,no_run
+```no_run
 use rivio::executor::ExecutorPool;
 use rivio::signal;
 use futures_util::FutureExt;
@@ -608,7 +608,7 @@ locality matters.
 For the common case where every thread runs the same async entry point,
 the `#[rivio::pool]` attribute macro eliminates the builder boilerplate:
 
-```rust,no_run
+```no_run
 #[rivio::pool(num_threads = 4, pin_to_cores)]
 async fn main(thread_index: usize) {
     println!("Thread {thread_index} running");
@@ -630,7 +630,7 @@ macro attributes:
 A `before` hook configures each executor before it starts. It runs inside
 each spawned thread with a fresh `ExecutorBuilder`:
 
-```rust,no_run
+```no_run
 use rivio::executor::ExecutorBuilder;
 
 fn setup(builder: &mut ExecutorBuilder) {
@@ -647,7 +647,7 @@ async fn main(thread_index: usize) {
 A `before_pool` hook allows pool-level configuration. The hook receives
 `&mut ExecutorPoolBuilder` and its return value is cloned to each thread:
 
-```rust,no_run
+```no_run
 use rivio::executor::ExecutorPoolBuilder;
 
 #[derive(Clone)]

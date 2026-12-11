@@ -33,7 +33,7 @@ body:
       description: Describe the desired behavior and, if possible, a rough API sketch or design idea.
       placeholder: |
         I'd like a function/type/trait like:
-        ```rust
+        ```
         pub fn foo(bar: &Bar) -> Result<Baz, Error> { ... }
         ```
         It should behave as follows: ...

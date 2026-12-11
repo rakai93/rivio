@@ -29,7 +29,7 @@ struct GetSockNameResult<A> {
 ///
 /// # Examples
 ///
-/// ```rust,no_run
+/// ```no_run
 /// # use rivio_uring::{Uring, Ipv4SocketAddr, fd::Fd, op::{GetSockName, CheckedOpWrapper}};
 /// # let mut ring = Uring::builder().build().unwrap();
 /// # let fd = Fd::from_into_raw_fd(3);

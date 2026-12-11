@@ -65,7 +65,7 @@ Version requirements in `Cargo.toml` must be as flexible as possible:
 * **Builder pattern** when >3-4 parameters or many optional ones. Entry: `Type::builder()`. Setters: `&mut self` → `&mut Self`. Terminal: `build(&mut self) -> Result<Type>`
 * **Seal traits** that must not be implemented outside the crate — use private supertrait pattern:
 
-```rust
+```
 trait TlsPolicySealed {
     async fn wrap_stream(&self, ...) -> Result<WrappedStream, Report<ConnectError>>;
 }
@@ -96,7 +96,7 @@ pub trait TlsPolicy: TlsPolicySealed {}
 * **Log only when handling** — a function that propagates with `?` must not also log
 * **Error messages**: lowercase, no trailing punctuation, no "Error:" prefix
 
-```rust
+```
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("failed to establish a connection")]
@@ -113,7 +113,7 @@ pub type Result<T> = std::result::Result<T, error_stack::Report<Error>>;
 * `Result` for **expected failure modes** — external input, system state, I/O
 * State machines driven by external input (TLS, protocol parsing) must return errors for unexpected states, not panic
 
-```rust
+```
 // Good: invariant violation
 CheckedOpState::ResultTaken => panic!("result was already taken"),
 
@@ -144,7 +144,7 @@ Message style: upper-case start, precise wording, no trailing punctuation. Forma
 * **Minimize unsafe surface area**: keep the block as small as possible. Validate inputs before entering the block
 * **Encapsulate behind safe APIs**: private fields + public safe methods
 
-```rust
+```
 // Good
 // SAFETY: `sqe` is a valid SQE from the ring. `fd_val` is a valid fd
 // from our Fd abstraction. `buf` points to `capacity` bytes of writable
@@ -162,7 +162,7 @@ unsafe { io_uring_prep_read(sqe.as_sqe_ptr(), fd_val, buf, capacity, offset) };
 * When `as` is required (e.g. FFI), use `.cast()` for pointer casts and document why truncation is safe
 * **`#[allow]` for pointer/arithmetic lints**: always add an inline comment explaining why. Keep scope narrow — annotate only the affected statement, never an entire function
 
-```rust
+```
 #[allow(clippy::cast_possible_truncation)]
 let len = buffer.len() as u32; // io_uring buffers are limited to u32::MAX
 ```
@@ -206,7 +206,7 @@ When placing new functionality, ask: "Which layer owns this concept?" (e.g. a ge
 
   Within each group, `#[cfg(...)]`-gated imports come after ungated ones, separated by a **blank line** (acts as a rustfmt barrier):
 
-```rust
+```
 use std::os::fd::{AsRawFd, RawFd};
 
 #[cfg(kernel_6_1)]
@@ -239,7 +239,7 @@ use crate::fs::file::ReadManyStream;
 
 ### Doc examples must be executable
 
-* Default to plain `` ```rust `` — compile and execute
+* Default to plain `` ``` `` — compile and execute
 * Only use `no_run` if the example compiles but cannot execute in test (e.g. binds a port)
 * Never use `ignore` — fix the example instead
 * Include all necessary setup so examples are self-contained
@@ -261,7 +261,7 @@ use crate::fs::file::ReadManyStream;
 * **Exemption**: Unit tests using mock executor (`make_executor()`) do NOT use `#[rivio::test]`
 * Both accept `io_memory = N` and `entries = N`. `#[rivio::main]` also supports `before = fn_path` (pre-build setup returning a value passed to the async function)
 
-```rust
+```
 // Bad: manual executor in an example
 fn main() {
     let executor = Executor::new().unwrap();
@@ -296,7 +296,7 @@ fn main() {
 * **No range gates** like `#[cfg(all(kernel_x_y, not(kernel_a_b)))]` — use only `kernel_x_y` or `not(kernel_x_y)`
 * No other nested submodules in test modules
 
-```rust
+```
 #[cfg(test)]
 mod tests {
     #[test_log::test]

@@ -32,7 +32,7 @@ use rivio::memory::io_view::IoBufferView;
 ///
 /// # Example
 ///
-/// ```rust
+/// ```
 /// use rivio::memory::io::IoBuffer;
 /// use rivio_codec::BufAccumulator;
 ///
@@ -61,7 +61,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio_codec::BufAccumulator;
     ///
     /// let acc = BufAccumulator::new();
@@ -81,7 +81,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -109,7 +109,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -140,7 +140,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -172,7 +172,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -204,7 +204,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -232,7 +232,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -276,7 +276,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -319,7 +319,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -368,7 +368,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -399,7 +399,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio::memory::io_view::IoBufferView;
     /// use rivio_codec::BufAccumulator;
@@ -443,7 +443,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -502,7 +502,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///
@@ -545,7 +545,7 @@ impl BufAccumulator {
     ///
     /// # Example
     ///
-    /// ```rust
+    /// ```
     /// use rivio::memory::io::IoBuffer;
     /// use rivio_codec::BufAccumulator;
     ///

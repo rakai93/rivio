@@ -33,7 +33,7 @@ Use `mpsc` when multiple producer tasks feed work into a single consumer. The
 bounded variant provides backpressure — senders wait when the channel is full,
 preventing unbounded memory growth:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::channel::mpsc;
@@ -73,7 +73,7 @@ async fn main() {
 
 `try_send` and `try_recv` return immediately without waiting:
 
-```rust
+```
 use rivio::channel::mpsc;
 
 let (tx, rx) = mpsc::channel::<i32>(2);
@@ -91,7 +91,7 @@ assert_eq!(rx.try_recv().unwrap(), 2);
 `Receiver` implements `Stream` and `Sender` implements `Sink`, allowing
 integration with the `futures` ecosystem:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::mpsc;
 use futures_util::{StreamExt, SinkExt};
@@ -115,7 +115,7 @@ async fn main() {
 Use `oneshot` for request-response patterns where one task needs exactly one
 result from another. The sender consumes itself on send — it cannot be reused:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::oneshot;
 
@@ -144,7 +144,7 @@ dropped without sending, the receiver resolves with `RecvError`.
 
 ### Non-Blocking Check
 
-```rust
+```
 use rivio::channel::oneshot;
 
 let (tx, rx) = oneshot::channel::<i32>();
@@ -160,7 +160,7 @@ Use `broadcast` when every receiver must see every message. The channel uses a
 bounded ring buffer — when it fills up, the oldest message is dropped and slow
 receivers are notified they missed messages:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::broadcast;
 
@@ -191,7 +191,7 @@ When a receiver falls behind and its next message has been overwritten, `recv()`
 returns a `Lagged(n)` error indicating how many messages were missed. The
 receiver's cursor advances to the oldest available message:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::broadcast;
 use rivio::channel::BroadcastRecvError;
@@ -223,7 +223,7 @@ Use `watch` when receivers only care about the *most recent* value, not the full
 history. Intermediate updates are skipped — ideal for configuration, status flags,
 or progress reporting:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::watch;
 
@@ -246,7 +246,7 @@ async fn main() {
 
 ### Reading the Current Value
 
-```rust
+```
 use rivio::channel::watch;
 
 let (tx, mut rx) = watch::channel(0);
@@ -269,7 +269,7 @@ assert!(!rx.has_changed()); // Acknowledged
 `send()`, it does not fail when no receivers exist — useful for unconditional
 state updates:
 
-```rust
+```
 use rivio::channel::watch;
 
 let (tx, mut rx) = watch::channel(vec![1, 2, 3]);
@@ -288,7 +288,7 @@ program will panic.
 Use `get()` or `get_and_update()` (which clone the value) when you need to work
 with the value across `.await` points:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::channel::watch;
 

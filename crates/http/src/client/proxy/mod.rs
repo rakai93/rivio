@@ -6,7 +6,7 @@
 //!
 //! # Usage
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use rivio_http::prelude::*;
 //! use rivio_http::client::proxy::ProxyConfig;
 //!
@@ -26,7 +26,7 @@
 //!
 //! # Environment variable detection
 //!
-//! ```rust,no_run
+//! ```no_run
 //! use rivio_http::prelude::*;
 //! use rivio_http::client::proxy::ProxyConfig;
 //!

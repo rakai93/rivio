@@ -35,7 +35,7 @@ src (file)  ──splice──▶  pipe  ──splice──▶  dest (socket)
 
 #### `splice`
 
-```rust
+```
 pub fn splice<'a>(
     src: &'a impl AsFd,
     off_in: i64,
@@ -56,7 +56,7 @@ pipe. Returns the number of bytes actually transferred (may be less than
 
 #### `splice_all`
 
-```rust
+```
 pub async fn splice_all(
     src: &impl AsFd,
     off_in: i64,
@@ -77,7 +77,7 @@ space that nobody is draining. Use a single `splice` call for file→pipe, then
 
 #### `sendfile`
 
-```rust
+```
 pub async fn sendfile(
     src: &impl AsFd,
     dest: &impl AsFd,
@@ -96,7 +96,7 @@ syscall but implemented via splice for io_uring compatibility.
 
 Also available as a method on any socket:
 
-```rust
+```
 // Via the SocketMethods trait:
 socket.sendfile(&file, offset, len).await?;
 ```
@@ -116,7 +116,7 @@ zero-copy encrypted file serving with no user-space involvement at all.
 
 ### Usage Example
 
-```rust,no_run
+```no_run
 use rivio::fs::File;
 use rivio::net::TcpStream;
 use rivio::net::socket::SocketMethods;
@@ -161,7 +161,7 @@ copied and the source buffer is not drained. This means:
 
 #### `tee`
 
-```rust
+```
 pub fn tee<'a>(
     src: &'a impl AsFd,
     dest: &'a impl AsFd,
@@ -176,7 +176,7 @@ be less than `nbytes` if the destination pipe cannot hold more).
 
 #### `tee_all`
 
-```rust
+```
 pub async fn tee_all(
     src: &impl AsFd,
     dest: &impl AsFd,
@@ -207,7 +207,7 @@ target.
 The canonical use case for `tee` is duplicating a data stream to multiple
 destinations without buffering in user space:
 
-```rust,no_run
+```no_run
 use rivio::pipe::pipe;
 use rivio::zerocopy::{splice, splice_all, tee};
 use rivio::uring::op::SpliceFlags;
@@ -284,7 +284,7 @@ been processed.
 
 Zero-copy send is available as a method on any socket via `SocketMethods::send_zc`:
 
-```rust,no_run
+```no_run
 use rivio::net::TcpStream;
 use rivio::uring::op::{SendFlags, using_buf};
 
@@ -350,7 +350,7 @@ Identical to `send_zc` — produces two CQEs:
 
 Zero-copy sendmsg is available via `SocketMethods::sendmsg_zc`:
 
-```rust,no_run
+```no_run
 use rivio::net::TcpStream;
 use rivio::net::socket::SocketMethods;
 use rivio::uring::Ipv4SocketAddr;

@@ -42,7 +42,7 @@ use super::{AcceptContext, ServerConfig};
 /// broadcast the signal to both the accept loop and all active
 /// connections simultaneously:
 ///
-/// ```rust,no_run
+/// ```no_run
 /// use std::convert::Infallible;
 /// use std::rc::Rc;
 /// use std::time::Duration;

@@ -42,7 +42,7 @@ use super::{DecodeResult, Decoder};
 ///
 /// # Example
 ///
-/// ```rust,no_run
+/// ```no_run
 /// use rivio_codec::parser::framed_recv::FramedRecv;
 /// use rivio_codec::parser::{DecodeResult, Decoder};
 /// use rivio_codec::BufAccumulator;

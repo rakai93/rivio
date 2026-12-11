@@ -18,7 +18,7 @@ memchr = { version = "2", default-features = false, features = ["std"] }
 pin-project = { version = "1", default-features = false }
 
 [dev-dependencies]
-rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["testing"] }
+rivio = { path = "../rivio", version = "0.1", default-features = false, features = ["testing", "macros"] }
 test-log = { version = "0.2", default-features = false, features = ["color", "trace"] }
 thiserror = { version = "2", default-features = false, features = ["std"] }
 

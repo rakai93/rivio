@@ -38,7 +38,7 @@ Use `Mutex` when multiple tasks need exclusive access to shared data. Unlike
 `std::sync::Mutex`, it can be held across `.await` points without blocking the
 thread:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Mutex;
@@ -64,7 +64,7 @@ async fn main() {
 
 `try_lock()` provides a non-blocking fast path when you want to avoid waiting:
 
-```rust
+```
 use rivio::sync::Mutex;
 
 let mutex = Mutex::new(42);
@@ -78,7 +78,7 @@ if let Some(guard) = mutex.try_lock() {
 When a guard must outlive the borrow of the mutex (for example, when returned
 from a function or stored in a struct), use `lock_owned()` with an `Rc<Mutex<T>>`:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::{Mutex, OwnedMutexGuard};
@@ -98,7 +98,7 @@ When a latency-sensitive task must not be starved by bulk work holding the same
 lock, use `lock_prioritized()`. Prioritized waiters are woken **before** normal
 `lock()` waiters when the lock becomes available:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Mutex;
@@ -151,7 +151,7 @@ Wrap in `Rc<Latch>` for shared ownership across tasks — same pattern as `Mutex
 
 ### Example: Coordinated Shutdown
 
-```rust
+```
 use std::rc::Rc;
 
 use rivio::prelude::*;
@@ -184,7 +184,7 @@ async fn main() {
 A key property of `Latch` is that subscribers created after the trigger still
 resolve immediately:
 
-```rust
+```
 use rivio::prelude::*;
 use rivio::sync::Latch;
 
@@ -203,7 +203,7 @@ async fn main() {
 `triggered_owned()` consumes an `Rc<Latch>` and returns a `'static` future.
 Use it when the future must be moved into a spawned task:
 
-```rust
+```
 use std::rc::Rc;
 
 use rivio::prelude::*;
@@ -245,7 +245,7 @@ async fn main() {
 `Notify` enables one task to signal another without sharing data. It works like
 a condition variable without requiring a mutex:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Notify;
@@ -284,7 +284,7 @@ signals that work is available.
 `Semaphore` controls how many tasks can access a resource simultaneously. This is
 useful for connection pools, rate limiting, or capping parallel operations:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Semaphore;
@@ -315,7 +315,7 @@ async fn main() {
 `add_permits(n)` grows the semaphore at runtime — useful for scaling a resource
 pool without recreating the semaphore:
 
-```rust
+```
 use rivio::sync::Semaphore;
 
 let sem = Semaphore::new(2);
@@ -331,7 +331,7 @@ When a latency-sensitive task must not be starved by bulk work sharing the same
 semaphore, use `acquire_prioritized()`. Prioritized waiters are woken **before**
 normal `acquire()` waiters when a permit becomes available:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Semaphore;
@@ -365,7 +365,7 @@ where the guard must be `'static`.
 `RwLock` allows multiple tasks to read shared data concurrently, but grants
 exclusive access for writes. Use it when reads are frequent and writes are rare:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::RwLock;
@@ -403,7 +403,7 @@ writer currently holds the lock. This ensures writers make progress.
 `OnceCell` initializes a value exactly once, even when multiple tasks race to
 initialize it. Only one initializer runs — others wait for it to complete:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::OnceCell;
@@ -432,7 +432,7 @@ async fn load_config() -> i32 {
 `get_or_try_init` supports initialization that can fail. On failure, the cell
 remains uninitialized and a subsequent call can retry:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::OnceCell;
@@ -462,7 +462,7 @@ A `Barrier` is a rendezvous point: all N tasks must arrive before any can procee
 This is useful for phased computations where all workers must complete one stage
 before starting the next:
 
-```rust
+```
 use std::rc::Rc;
 use rivio::prelude::*;
 use rivio::sync::Barrier;
@@ -518,7 +518,7 @@ always returned to the pool for the next waiter.
 **FusedFuture** — All acquire futures implement `FusedFuture`, making them safe
 to use with `select!` and `select_biased!`:
 
-```rust
+```
 use std::rc::Rc;
 use std::time::Duration;
 use rivio::prelude::*;

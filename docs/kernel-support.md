@@ -40,7 +40,7 @@ The [`Chainable`] trait (enabling `.chain()` for linked io_uring operations) is 
 implemented when the underlying operation goes through io_uring. Attempting to chain a
 fallback-only operation is a **compile error**.
 
-```rust
+```
 // On kernel >= 6.11: compiles and uses kernel-linked SQEs
 socket.bind(addr).chain(socket.listen(128)).await?;
 
@@ -59,7 +59,7 @@ in your own code, add `rivio-kernel-cfg` as a build-dependency:
 rivio-kernel-cfg = { git = "..." }
 ```
 
-```rust
+```
 // build.rs
 fn main() {
     rivio_kernel_cfg::emit_kernel_cfg_flags();

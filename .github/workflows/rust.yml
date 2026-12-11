@@ -43,6 +43,8 @@ jobs:
             - '!docs/**'
             - '!.claude/**'
             - '!*.md'
+            - '!.github/**'
+            - '!.config/**'
           docs:
             - 'docs/**'
 

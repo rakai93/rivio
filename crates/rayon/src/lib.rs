@@ -46,17 +46,21 @@ assert_impl_all!(BlockingHandle<i32>: Send);
 ///
 /// ```
 /// # use rivio::prelude::*;
+/// use rayon::iter::{IntoParallelIterator, ParallelIterator};
 /// use rivio_rayon::spawn_rayon;
 ///
-/// #[rivio::main]
-/// async fn main() {
-///     let hash = spawn_rayon(|| {
-///         // CPU-bound work runs on rayon's threadpool
-///         (0..1000u64).into_par_iter().fold(0u64, |acc, x| acc.wrapping_add(x * x))
-///     }).await;
+/// # #[rivio::main]
+/// # async fn main() {
+/// let hash = spawn_rayon(|| {
+///     // CPU-bound work runs on rayon's threadpool
+///     (0..1000u64)
+///         .into_par_iter()
+///         .fold(|| 0u64, |acc, x| acc.wrapping_add(x * x))
+///         .reduce(|| 0u64, |a, b| a.wrapping_add(b))
+/// }).await;
 ///
-///     assert_eq!(hash, Ok(332_833_500));
-/// }
+/// assert_eq!(hash, Ok(332_833_500));
+/// # }
 /// ```
 #[must_use = "futures do nothing unless polled"]
 pub fn spawn_rayon<F, T>(f: F) -> BlockingHandle<T>

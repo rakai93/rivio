@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## `rivio-rayon` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix rivio-rayon module docs example
+
+- Fix issues observed when releasing initial version
+
+## `rivio-http` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-service` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-ktls` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-dns` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-codec` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-uring` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-kernel-cfg` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version
+
+## `rivio-macros` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-11
+
+### Other
+
+- Fix issues observed when releasing initial version

@@ -286,9 +286,13 @@ fn alpn_protocols() -> Vec<Vec<u8>> {
 fn default_tls_config() -> Arc<rivio_ktls::rustls::ClientConfig> {
     let root_store: rivio_ktls::rustls::RootCertStore =
         webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
-    let mut config = rivio_ktls::rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut config = rivio_ktls::rustls::ClientConfig::builder_with_provider(
+        rivio_ktls::global_crypto_provider(),
+    )
+    .with_safe_default_protocol_versions()
+    .expect("no safe default protocol versions available")
+    .with_root_certificates(root_store)
+    .with_no_client_auth();
     // Enable secret extraction for kTLS key installation.
     config.enable_secret_extraction = true;
     Arc::new(config)

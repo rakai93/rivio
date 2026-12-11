@@ -1323,10 +1323,14 @@ fn load_tls_config(args: &Args) -> Option<Arc<rivio_ktls::rustls::ServerConfig>>
         .expect("failed to parse key PEM")
         .expect("no private key found in PEM file");
 
-    let mut config = rivio_ktls::rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, key)
-        .expect("invalid certificate/key");
+    let mut config = rivio_ktls::rustls::ServerConfig::builder_with_provider(
+        rivio_ktls::global_crypto_provider(),
+    )
+    .with_safe_default_protocol_versions()
+    .expect("no safe default protocol versions available")
+    .with_no_client_auth()
+    .with_single_cert(certs, key)
+    .expect("invalid certificate/key");
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     config.enable_secret_extraction = true;
 

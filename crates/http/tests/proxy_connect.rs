@@ -142,10 +142,13 @@ async fn test_https_connect_tunnel() {
         .expect("bind backend");
     let backend_port = backend_listener.local_addr().port().expect("backend port");
 
-    let mut server_tls_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der.clone().into()], key_der.clone_key())
-        .expect("server tls config");
+    let mut server_tls_config =
+        rustls::ServerConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone().into()], key_der.clone_key())
+            .expect("server tls config");
     server_tls_config.alpn_protocols = vec![b"http/1.1".to_vec()];
     server_tls_config.enable_secret_extraction = true;
     let server_tls_config = Arc::new(server_tls_config);
@@ -198,9 +201,12 @@ async fn test_https_connect_tunnel() {
     // Build client TLS config that trusts our self-signed cert
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der.into()).expect("add root cert");
-    let mut client_tls_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut client_tls_config =
+        rustls::ClientConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     client_tls_config.enable_secret_extraction = true;
     let client_tls_config = Arc::new(client_tls_config);
 

@@ -80,25 +80,25 @@ pub enum Protocol {
 ///
 /// Acquired via [`Client::connection`](super::Client::connection). Supports
 /// sequential request-response cycles — only one request can be in flight at
-/// a time (enforced by `&mut self` on [`send`](Self::send)).
-///
-/// # Pool return on `Drop`
-///
-/// When this handle is dropped and a [`Pool`] is attached, an `Http1` socket
-/// in [`Http1Health::Healthy`] state is returned to its origin's idle set via
-/// [`pool::try_checkin_h1`] — the same helper used by [`Http1Body`'s
-/// `Drop`](crate::body). Whichever of the two drops last (typically the
-/// connection, since the body's `Bound`-lifetime forces it to drop first)
-/// performs the checkin; the other sees `strong_count != 1` and skips.
-///
-/// HTTP/2 connections are registered eagerly when `attach_pool` is called
-/// and remain in the pool independently of the [`Connection`] handle.
-///
-/// `S: SocketMethods` is required because `Drop` may need to interact with
-/// the connection driver (via [`Http2Connection`]) carrying an
-/// `Rc<Http2Connection<S>>`; Rust forces `Drop` impls to share trait bounds
-/// with the struct definition. The extra `'static` lifetime bound lives
-/// only on the `Drop` impl.
+/// a time (enforced by `&mut self` on [`request`](Self::request)).
+//
+// # Pool return on `Drop`
+//
+// When this handle is dropped and a `Pool` is attached, an `Http1` socket
+// in [`Http1Health::Healthy`] state is returned to its origin's idle set via
+// [`pool::try_checkin_h1`] — the same helper used by `Http1Body`'s `Drop`
+// Whichever of the two drops last (typically the connection, since the body's
+// `Bound`-lifetime forces it to drop first) performs the checkin;
+// the other sees `strong_count != 1` and skips.
+//
+// HTTP/2 connections are registered eagerly when `attach_pool` is called
+// and remain in the pool independently of the [`Connection`] handle.
+//
+// `S: SocketMethods` is required because `Drop` may need to interact with
+// the connection driver (via [`Http2Connection`]) carrying an
+// `Rc<Http2Connection<S>>`; Rust forces `Drop` impls to share trait bounds
+// with the struct definition. The extra `'static` lifetime bound lives
+// only on the `Drop` impl.
 pub struct Connection<S: SocketMethods> {
     pub(crate) fields: ManuallyDrop<ConnectionFields<S>>,
 }
@@ -204,9 +204,7 @@ impl<S: SocketMethods> Connection<S> {
             ConnectionInner::Http2 { .. } => Protocol::Http2,
         }
     }
-}
 
-impl<S: SocketMethods> Connection<S> {
     /// Builds a `Connection` from prepared inner fields.
     fn from_fields(fields: ConnectionFields<S>) -> Self {
         Self {

@@ -356,7 +356,7 @@ impl Registered for IoMemoryChunk {
 /// position-tracking cursor semantics. It exposes the standard [`bytes::Buf`] and
 /// [`bytes::BufMut`] traits and implements [`IntoReadKind`], [`IntoWriteKind`],
 /// [`IntoRecvKind`], and [`IntoSendKind`], so it can be passed directly to file and
-/// socket I/O methods such as [`crate::fs::File::read`] and
+/// socket I/O methods such as [`crate::io::AsyncRead::read`] and
 /// [`crate::net::socket::SocketMethods::send`].
 ///
 /// # Buffer size limit
@@ -368,8 +368,8 @@ impl Registered for IoMemoryChunk {
 /// # Creating buffers
 ///
 /// - [`IoBuffer::copy_from_slice`] — allocates a new buffer and copies data into it.
-/// - [`crate::executor::Executor::alloc_io_buffer`] — allocates a buffer of a given size,
-///   trying registered memory first.
+/// - [`crate::alloc_io_buffer`] — allocates a buffer of a given size, trying
+///   registered memory first.
 ///
 /// # Reusing buffers
 ///
@@ -1518,7 +1518,7 @@ impl ResumableWriteKind for UsingIoBufferWrite {
     /// [`IoRequirements::minimum_write_size`] (typically because the destination
     /// file was opened with `O_DIRECT`), every submission must transfer a
     /// multiple of that alignment. `prepare` pads the buffer to satisfy this on
-    /// the *last* round, but if [`super::super::op::Limited`] is used to split
+    /// the *last* round, but if [`rivio_uring::op::Limited`] is used to split
     /// the transfer the caller must ensure that every intermediate chunk size
     /// is also a multiple of `minimum_write_size`. Submitting an unaligned
     /// chunk against an `O_DIRECT` file results in `EINVAL`.

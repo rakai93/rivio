@@ -261,10 +261,6 @@ fn rst_stream_cancel<S: SocketMethods + 'static>(conn: Rc<Http2Connection<S>>, s
 /// This is the default for the `PS` type parameter on
 /// [`ClientBuilder`](super::ClientBuilder). Users never need to name
 /// this type directly.
-///
-/// Always available regardless of the `http2` feature because
-/// [`ClientBuilder`] uses it as a default generic parameter and Rust
-/// does not support conditional generics.
 #[derive(Debug)]
 pub enum NoPush {}
 

@@ -1,7 +1,6 @@
 //! Zero-copy request builder that writes directly into an [`IoBuffer`].
 //!
-//! [`RequestBuilder`] is created by [`Connection::request`], [`MultiplexedConnection::request`],
-//! or [`Client::request`]. It writes the HTTP request line and headers incrementally into
+//! [`RequestBuilder`] writes the HTTP request line and headers incrementally into
 //! a pre-allocated buffer. No intermediate allocations occur for method, path, or header data.
 
 use std::ops::Range;

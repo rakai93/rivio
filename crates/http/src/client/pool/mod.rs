@@ -1,8 +1,4 @@
 //! Connection pool for HTTP/1.1 and HTTP/2 connections.
-//!
-//! [`Pool`] manages idle HTTP/1.1 sockets and active HTTP/2 multiplexed
-//! connections keyed by origin. Eviction is lazy — stale connections are
-//! discarded at checkout time, not via background timers.
 
 #[cfg(feature = "http2")]
 mod connection_set;

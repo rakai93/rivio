@@ -5,7 +5,7 @@
 //! within the specified duration, it is automatically cancelled and the future
 //! resolves with [`std::io::ErrorKind::TimedOut`].
 //!
-//! Use the [`.timeout()`](Chainable::timeout) method on any [`Chainable`] future:
+//! Use the [`.timeout()`](ChainableOps::timeout) method on any [`Chainable`] future:
 //!
 //! ```
 //! use std::time::Duration;
@@ -51,7 +51,7 @@ use crate::{
 
 /// A future that applies a kernel-level timeout to the wrapped operation.
 ///
-/// Created by calling [`.timeout()`](Chainable::timeout) on any [`Chainable`] future.
+/// Created by calling [`.timeout()`](ChainableOps::timeout) on any [`Chainable`] future.
 /// On first poll, both the inner operation and a linked timeout are submitted
 /// atomically. If the inner operation completes in time, the timeout is
 /// automatically cancelled by the kernel and the result is returned. If the
@@ -83,13 +83,6 @@ enum OpTimeoutState {
 
 impl<F: Chainable> OpTimeout<F> {
     /// Creates a new timeout wrapper around the given chainable future.
-    ///
-    /// When the `testing` feature is enabled and a [`TimerMockMode`](crate::time::TimerMockMode)
-    /// is active, the duration is overridden:
-    /// - [`Instant`](crate::time::TimerMockMode::Instant) — duration is set to zero
-    ///   so the kernel fires the timeout immediately.
-    /// - [`Never`](crate::time::TimerMockMode::Never) — duration is set to a very
-    ///   large value so the timeout never fires in practice.
     pub fn new(inner: F, duration: Duration) -> Self {
         let effective = Self::effective_duration(duration);
         let executor = inner.executor().clone();

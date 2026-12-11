@@ -22,8 +22,10 @@
 //! - [`socket_recv_msg_stream::SocketRecvMsgStream`] — receives messages via `recvmsg`.
 //! - [`socket_recv_msg_many_stream::SocketRecvMsgManyStream`] — multishot `recvmsg` via provided buffer groups.
 
-pub mod socket;
 pub use rivio_uring::op::{SocketOpt, SocketOptLevel};
+
+pub mod socket;
+pub use socket::{Socket, SocketMethods};
 #[cfg(kernel_6_1)]
 pub mod socket_recv_many_stream;
 #[cfg(kernel_6_1)]

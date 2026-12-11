@@ -13,7 +13,7 @@ mod entry;
 /// Marks an async function as the rivio main entry point.
 ///
 /// This transforms the async function into a synchronous one that creates
-/// an [`Executor`](rivio::Executor) and runs the body via `block_on`.
+/// an `Executor` and runs the body via `block_on`.
 ///
 /// # Examples
 ///
@@ -73,8 +73,8 @@ pub fn main(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Marks an async function as the rivio thread pool entry point.
 ///
 /// This transforms the async function into a synchronous one that creates
-/// an [`ExecutorPool`](rivio::executor::ExecutorPool) with N threads, each
-/// running the annotated async function on its own executor.
+/// an `ExecutorPool` with N threads, each running the annotated async function
+/// on its own executor.
 ///
 /// # Examples
 ///
@@ -128,7 +128,7 @@ pub fn main(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// | `pin_to_cores` | Enable CPU core pinning (flag, no value) | `false` |
 /// | `before = path` | Function called per-thread with `&mut ExecutorBuilder` to configure each executor | None |
 /// | `before_pool = path` | Function called with `&mut ExecutorPoolBuilder`; return value is cloned to each thread | None |
-/// | `shared_sqpoll = expr` | Enable shared SQPOLL mode with the given [`Sqpoll`](rivio_uring::Sqpoll) configuration | None |
+/// | `shared_sqpoll = expr` | Enable shared SQPOLL mode with the given `Sqpoll` configuration | None |
 ///
 /// # Function Signature
 ///
@@ -155,7 +155,7 @@ pub fn pool(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// Marks an async function as a rivio test.
 ///
 /// This transforms the async function into a synchronous test that creates
-/// an [`Executor`](rivio::Executor) and runs the body via `block_on`.
+/// an `Executor` and runs the body via `block_on`.
 /// By default the generated function is annotated with `#[test]`. Use the
 /// `test` attribute to specify a custom test macro (e.g. `test_log::test`).
 ///

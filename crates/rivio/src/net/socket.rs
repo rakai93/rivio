@@ -1783,7 +1783,7 @@ impl<'a, K: SendKind> RecoverableFuture for SendFuture<'a, K> {
 /// A [`SendFuture`] adapter that preserves the send buffer on error.
 ///
 /// Created by [`SendFuture::recoverable`]. On success the result is the same as
-/// [`SendFuture`]. On error, the buffer can be reclaimed via [`OpError::into_recoverable`].
+/// [`SendFuture`]. On error, the buffer can be reclaimed via [`rivio_uring::op::OpError::into_recoverable`].
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]
 pub struct RecoverableSendFuture<'a, K: SendKind> {
@@ -2451,7 +2451,7 @@ impl<'a, K: RecvKind> RecoverableFuture for RecvFuture<'a, K> {
 /// A [`RecvFuture`] adapter that preserves the receive buffer on error.
 ///
 /// Created by [`RecvFuture::recoverable`]. On success the result is the same as
-/// [`RecvFuture`]. On error, the buffer can be reclaimed via [`OpError::into_recoverable`].
+/// [`RecvFuture`]. On error, the buffer can be reclaimed via [`rivio_uring::op::OpError::into_recoverable`].
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]
 pub struct RecoverableRecvFuture<'a, K: RecvKind> {

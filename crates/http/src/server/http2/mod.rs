@@ -1,11 +1,4 @@
 //! Server-side HTTP/2 connection.
-//!
-//! Mirrors [`server::http1::serve_http1`](super::http1::serve_http1) for
-//! HTTP/2. Driven by the connection-driver task that owns the read side
-//! of the socket; this module wires the driver's
-//! [`DriverEvent`] stream
-//! into a [`Service`]-shaped accept loop with
-//! the admission/work split used elsewhere in the crate.
 
 #[cfg(kernel_6_1)]
 pub mod multishot;
@@ -211,11 +204,10 @@ impl<S: SocketMethods> Drop for UserHandleGuard<'_, S> {
 /// Serves HTTP/2 requests on a single connection.
 ///
 /// Performs the server preface exchange, spawns the driver task, then
-/// consumes [`DriverEvent::NewPeerStream`] events: for each new
-/// request, runs the service's admission phase
-/// (`service.call(request).await`) in the accept loop and spawns the
-/// resulting work future. The admission step backpressures into the
-/// events channel, which in turn backpressures the driver via the
+/// consumes driver events: for each new request, runs the service's
+/// admission phase (`service.call(request).await`) in the accept loop
+/// and spawns the resulting work future. The admission step backpressures
+/// into the events channel, which in turn backpressures the driver via the
 /// channel-full warning path.
 ///
 /// # Shutdown behavior

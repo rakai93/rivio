@@ -2,8 +2,7 @@
 //!
 //! [`serve_http2_multishot`] uses a single `recvmsg_multishot` operation for
 //! the entire connection lifetime, delivering data into provided buffers.
-//! The driver reassembles HTTP/2 frames from arbitrary buffer boundaries
-//! via [`FrameReader`](crate::codec::http2::frame_reader::FrameReader).
+//! The driver reassembles HTTP/2 frames from arbitrary buffer boundaries.
 
 use std::convert::Infallible;
 use std::fmt;

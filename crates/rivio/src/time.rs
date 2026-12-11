@@ -35,20 +35,20 @@
 //!
 //! All types must be created inside an executor context; calling their constructors
 //! outside one will panic.
-//!
-//! # Testing Support
-//!
-//! When the `testing` feature is enabled, timer behavior can be controlled via
-//! [`mock_timers`]. This allows unit tests to run without wall-clock delays:
-//!
-//! - [`TimerMockMode::Instant`] — timers resolve immediately, intervals yield
-//!   on every poll, and per-operation timeouts ([`.timeout()`](crate::op_chain::Chainable::timeout))
-//!   fire immediately (cancelling the inner operation).
-//! - [`TimerMockMode::Never`] — timers and intervals stay pending forever,
-//!   and per-operation timeouts never fire (the inner operation runs freely).
-//!
-//! Mock mode is **off by default** — all timers use the real `io_uring` path
-//! until explicitly enabled. See [`mock_timers`] for usage.
+//
+// # Testing Support
+//
+// When the `testing` feature is enabled, timer behavior can be controlled via
+// [`mock_timers`]. This allows unit tests to run without wall-clock delays:
+//
+// - [`TimerMockMode::Instant`] — timers resolve immediately, intervals yield
+//   on every poll, and per-operation timeouts ([`.timeout()`](crate::op_chain::ChainableOp::timeout))
+//   fire immediately (cancelling the inner operation).
+// - [`TimerMockMode::Never`] — timers and intervals stay pending forever,
+//   and per-operation timeouts never fire (the inner operation runs freely).
+//
+// Mock mode is **off by default** — all timers use the real `io_uring` path
+// until explicitly enabled. See [`mock_timers`] for usage.
 
 use std::{
     pin::Pin,

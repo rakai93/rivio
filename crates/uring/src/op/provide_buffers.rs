@@ -10,7 +10,7 @@ use super::{CheckedOp, KernelResidual};
 /// Operation that provides one or more buffers from a group to the kernel.
 ///
 /// Wraps `IORING_OP_PROVIDE_BUFFERS`. The kernel uses these buffers to satisfy
-/// future multishot operations that use [`SqeFlags::BUFFER_SELECT`]. On success,
+/// future multishot operations that use [`crate::SqeFlags::BUFFER_SELECT`]. On success,
 /// returns `()`.
 ///
 /// Buffers are identified by their group ID and a per-buffer index within the

@@ -8,7 +8,7 @@
 //!
 //! The executor is intentionally `!Send` and `!Sync` (through [`Rc`]). All tasks
 //! spawned into it run on the same thread, and I/O completions are delivered on
-//! that same thread. Cross-thread wakeups are handled via the [`notifier`]
+//! that same thread. Cross-thread wakeups are handled via a dedicated notifier
 //! system.
 //!
 //! # Cloning

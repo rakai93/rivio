@@ -12,22 +12,6 @@
 //! The number of available tag bits equals `align_of::<T>().trailing_zeros()`. For
 //! 8-byte-aligned types this gives 3 bits (tag values 0–7); for 4-byte-aligned types,
 //! 2 bits (0–3).
-//!
-//! # Example
-//!
-//! ```text
-//! use crate::utils::tagged_ptr::TaggedPtr;
-//!
-//! // 8-byte aligned type → 3 tag bits available
-//! struct Aligned8(u64);
-//!
-//! let value = Box::new(Aligned8(42));
-//! let raw = Box::into_raw(value) as *const ();
-//!
-//! let tagged = unsafe { TaggedPtr::<Aligned8>::new(raw, 0b101) };
-//! assert_eq!(tagged.tag(), 0b101);
-//! assert_eq!(tagged.ptr(), raw);
-//! ```
 
 use std::fmt;
 

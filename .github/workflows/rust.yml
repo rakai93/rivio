@@ -198,6 +198,20 @@ jobs:
         cargo sweep --maxsize 10GB || true
         find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
 
+  docs:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: [self-hosted, linux, x64, rust, io_uring, ktls]
+    steps:
+    - uses: actions/checkout@v7.0.1
+    - name: Build documentation
+      run: RUSTDOCFLAGS="-D warnings" RIVIO_KERNEL_VERSION=latest cargo doc --features full --no-deps
+    - name: Sweep stale build artifacts
+      if: always()
+      run: |
+        cargo sweep --maxsize 10GB || true
+        find "${CARGO_TARGET_DIR:-target}" -path '*/incremental/*/s-*' -type d -prune -mmin +180 -print -exec rm -rf {} + || true
+
   examples:
     needs: changes
     if: needs.changes.outputs.code == 'true'

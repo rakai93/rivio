@@ -115,7 +115,7 @@ pub mod prelude {
     pub use crate::{Error, TlsStream};
 }
 
-mod crypto;
+pub mod crypto;
 mod handshake;
 #[cfg(kernel_6_1)]
 pub(crate) mod recv_many;
@@ -155,7 +155,7 @@ pub fn global_crypto_provider() -> Arc<CryptoProvider> {
 /// [`TlsStream::recvmsg_many`] to guarantee control messages are always
 /// deliverable in multishot mode.
 #[allow(clippy::cast_possible_truncation)] // CMSG_SPACE(1) is always tiny
-const CMSG_BUFFER_SIZE: u32 = {
+pub const CMSG_BUFFER_SIZE: u32 = {
     // CMSG_ALIGN rounds up to the alignment of size_t (std::mem::align_of::<usize>()).
     const ALIGN: usize = std::mem::align_of::<usize>();
     const fn cmsg_align(len: usize) -> usize {

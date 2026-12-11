@@ -1,13 +1,52 @@
-error[E0432]: unresolved import `rivio::net::Socket`
- --> tests/compile_fail/socket_close_while_recv.rs:4:5
+error[E0283]: type annotations needed
+ --> tests/compile_fail/socket_close_while_recv.rs:8:30
   |
-4 | use rivio::net::Socket;
-  |     ^^^^^^^^^^^^------
-  |                 |
-  |                 no `Socket` in `net`
+8 |     let future = socket.recv(using_buf_mut(vec![0u8; 128].into()), RecvFlags::empty());
+  |                              ^^^^^^^^^^^^^ --------------------- type must be known at this point
+  |                              |
+  |                              cannot infer type of the type parameter `B` declared on the function `using_buf_mut`
   |
-help: a similar name exists in the module (notice the capitalization)
+  = note: the type must implement `StableBufMut`
+help: the following types implement trait `StableBufMut`
+ --> $WORKSPACE/crates/uring/src/lib.rs
   |
-4 - use rivio::net::Socket;
-4 + use rivio::net::socket;
+  | unsafe impl crate::memory::StableBufMut for NoCmsg {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `NoCmsg`
   |
+ ::: src/memory/io.rs
+  |
+  | unsafe impl rivio_uring::memory::StableBufMut for IoBuffer {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `IoBuffer`
+  |
+ ::: $WORKSPACE/crates/uring/src/memory/cursor.rs
+  |
+  | unsafe impl<B: StableRawSlice + Unpin> super::StableBufMut for Cursor<B> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `rivio::prelude::Cursor<B>`
+note: required by a bound in `rivio::prelude::using_buf_mut`
+ --> $WORKSPACE/crates/uring/src/op.rs
+  |
+  | pub fn using_buf_mut<B: StableBufMut>(buffer: B) -> UsingBufMut<B> {
+  |                         ^^^^^^^^^^^^ required by this bound in `using_buf_mut`
+help: consider specifying a concrete type for the type parameter `B`
+  |
+8 |     let future = socket.recv(using_buf_mut::</* Type */>(vec![0u8; 128].into()), RecvFlags::empty());
+  |                                           ++++++++++++++
+
+error[E0283]: type annotations needed
+ --> tests/compile_fail/socket_close_while_recv.rs:8:30
+  |
+8 |     let future = socket.recv(using_buf_mut(vec![0u8; 128].into()), RecvFlags::empty());
+  |                              ^^^^^^^^^^^^^                ---- type must be known at this point
+  |                              |
+  |                              cannot infer type of the type parameter `B` declared on the function `using_buf_mut`
+  |
+  = note: multiple `impl`s satisfying `_: From<Vec<u8>>` found in the following crates: `bytes`, `rivio_uring`, `rivio`:
+          - impl From<Vec<u8>> for IoBuffer;
+          - impl From<Vec<u8>> for IoBufferView;
+          - impl From<Vec<u8>> for bytes::bytes::Bytes;
+          - impl From<Vec<u8>> for rivio::prelude::Cursor<BoxedRawSlice>;
+  = note: required for `Vec<u8>` to implement `Into<_>`
+help: consider specifying a concrete type for the type parameter `B`
+  |
+8 |     let future = socket.recv(using_buf_mut::</* Type */>(vec![0u8; 128].into()), RecvFlags::empty());
+  |                                           ++++++++++++++

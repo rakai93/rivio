@@ -293,7 +293,7 @@ impl ExecutorPoolBuilder {
                 std::iter::once(leader_result).chain(handles.into_iter().map(|h| match h.join() {
                     Ok(result) => result,
                     Err(panic_payload) => Err(Report::new(Error::ThreadPanicked(
-                        std::sync::Mutex::new(panic_payload),
+                        std::sync::Mutex::new(Some(panic_payload)),
                     ))),
                 }));
 

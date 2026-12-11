@@ -255,7 +255,7 @@ impl<T: Clone> Receiver<T> {
     ///
     /// - [`BroadcastRecvError::Closed`] if all senders have been dropped and
     ///   no more messages are available.
-    /// - [`BroadcastRecvError::Lagged(n)`] if this receiver fell behind and
+    /// - [`BroadcastRecvError::Lagged`] if this receiver fell behind and
     ///   `n` messages were skipped. The receiver's cursor is advanced to the
     ///   oldest available message — the next call to `recv` will return that
     ///   message.
@@ -287,7 +287,7 @@ impl<T: Clone> Receiver<T> {
     /// - [`BroadcastTryRecvError::Empty`] if no new message is available.
     /// - [`BroadcastTryRecvError::Closed`] if all senders have been dropped
     ///   and no messages remain.
-    /// - [`BroadcastTryRecvError::Lagged(n)`] if this receiver fell behind.
+    /// - [`BroadcastTryRecvError::Lagged`] if this receiver fell behind.
     ///
     /// # Examples
     ///

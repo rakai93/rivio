@@ -1,8 +1,4 @@
 //! Client-side HTTP/2 connection management.
-//!
-//! Contains the client preface exchange ([`dial`]) and request sending
-//! ([`send_request`]) — orchestration logic that bridges protocol-level
-//! connection operations with client-specific body and error types.
 
 use std::mem;
 use std::rc::Rc;

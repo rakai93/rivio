@@ -42,7 +42,7 @@ use super::socket::{
 /// TCP stream that connects to a remote address.
 ///
 /// By default, this type uses IPv6 addresses which also support IPv4 via address mapping.
-/// To support IPv4 only, [`rivio_uring::op::Ipv4SocketAddr`] can be passed as generic type.
+/// To support IPv4 only, [`rivio_uring::socket_addr::Ipv4SocketAddr`] can be passed as generic type.
 ///
 /// This struct is a simple wrapper around a [`Socket`] that is connected either via [`TcpStream::connect`]
 /// or by getting accepted, e.g. via [`super::TcpListener`]'s stream implementation.

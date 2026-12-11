@@ -28,7 +28,7 @@ pub trait ReadKind: fmt::Debug + 'static {
 
     /// Formats a description of this operation into the given formatter.
     ///
-    /// The passed format should complete a sentence, e.g. "read from file <description>".
+    /// The passed format should complete a sentence, e.g. "read from file *description*".
     ///
     /// This method has the same signature as [`fmt::Debug`] and [`fmt::Display`].
     ///

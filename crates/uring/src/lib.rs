@@ -15,26 +15,24 @@
 //! ```text
 //! caller (e.g. async runtime)
 //!         |
-//!   op wrappers (CheckedOpWrapper / OpRef)   ← track state, hold buffers, issue callbacks
+//!   op wrappers (CheckedOpWrapper)   ← track state, hold buffers, issue callbacks
 //!         |
-//!     Uring (this crate)                     ← submit SQEs, drain CQEs, dispatch callbacks
+//!     Uring (this crate)             ← submit SQEs, drain CQEs, dispatch callbacks
 //!         |
-//!   liburing (C library)                     ← shared-memory ring management
+//!   liburing (C library)             ← shared-memory ring management
 //!         |
-//!   io_uring (Linux kernel)                  ← async I/O execution
+//!   io_uring (Linux kernel)          ← async I/O execution
 //! ```
 //!
-//! Individual I/O operations are represented as types that implement [`op::Op`].  Each
-//! operation is placed behind a reference-counted, pinned wrapper ([`op_ref::OpRef`]) so
-//! that the kernel can hold a pointer to it while the SQE is in-flight.
+//! Individual I/O operations are represented as types that implement [`op::Op`].
 //!
 //! # Operation Lifecycle
 //!
 //! 1. **Create** — construct a concrete operation type (e.g. [`op::Read`], [`op::Write`]).
 //! 2. **Wrap** — place it in a [`op::CheckedOpWrapper`] to track its state and retrieve the
 //!    result later.
-//! 3. **Enqueue** — call [`Uring::enqueue`] with the type-erased [`op_ref::OpRef`].  This
-//!    writes a submission queue entry (SQE) to the ring and stores a pointer back to the
+//! 3. **Enqueue** — call [`Uring::enqueue`] with a mutable pointer to an [`op::Op`] impl.
+//!    This writes a submission queue entry (SQE) to the ring and stores a pointer back to the
 //!    operation wrapper as user data.
 //! 4. **Submit** — [`Uring::poll`] (or [`Uring::submit_pending`]) flushes pending SQEs to
 //!    the kernel via `io_uring_submit_and_get_events`.
@@ -171,8 +169,11 @@ pub mod fd;
 pub mod memory;
 pub mod op;
 pub mod probe;
-mod socket_addr;
-pub use socket_addr::*;
+pub mod socket_addr;
+pub use socket_addr::{
+    AnySocketAddr, AsSocketAddr, IntoSocketAddr, Ipv4SocketAddr, Ipv6SocketAddr, NoSocketAddr,
+    UnixSocketAddr,
+};
 pub mod socket_types;
 pub use socket_types::{SocketDomain, SocketOpt, SocketOptLevel, SocketOptValue, SocketType};
 mod sqpoll;
@@ -207,6 +208,52 @@ fn check_io_error(result: std::ffi::c_int) -> Result<()> {
     ensure!(result >= 0, std::io::Error::from_raw_os_error(-result));
     Ok(())
 }
+
+/// Zero-sized type representing the absence of a control message buffer.
+///
+/// Use this as the `CmsgBuffer` associated type for [`SendMsgKind`](crate::op::SendMsgKind) /
+/// [`RecvMsgKind`](crate::op::RecvMsgKind) implementations that do not carry control messages.
+/// Analogous to [`NoSocketAddr`] for the address type parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoCmsg;
+
+impl bytes::Buf for NoCmsg {
+    fn remaining(&self) -> usize {
+        0
+    }
+
+    fn chunk(&self) -> &[u8] {
+        &[]
+    }
+
+    fn advance(&mut self, cnt: usize) {
+        assert!(cnt == 0, "cannot advance NoCmsg");
+    }
+}
+
+// SAFETY: `remaining_mut()` always returns 0, so `advance_mut` will never be called
+// with a non-zero value.
+unsafe impl bytes::BufMut for NoCmsg {
+    fn remaining_mut(&self) -> usize {
+        0
+    }
+
+    fn chunk_mut(&mut self) -> &mut bytes::buf::UninitSlice {
+        // SAFETY: An empty slice is always valid.
+        unsafe {
+            bytes::buf::UninitSlice::from_raw_parts_mut(std::ptr::NonNull::dangling().as_ptr(), 0)
+        }
+    }
+
+    unsafe fn advance_mut(&mut self, cnt: usize) {
+        assert!(cnt == 0, "cannot advance NoCmsg");
+    }
+}
+
+// SAFETY: NoCmsg has zero capacity. chunk() returns an empty slice with no backing memory.
+unsafe impl crate::memory::StableBuf for NoCmsg {}
+// SAFETY: NoCmsg has zero capacity. chunk_mut() returns a dangling empty slice — no allocation.
+unsafe impl crate::memory::StableBufMut for NoCmsg {}
 
 #[cfg(test)]
 mod tests {

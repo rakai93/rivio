@@ -230,9 +230,9 @@ impl<O: CheckedOp> PinnedDrop for RecoverableOpFuture<O> {
 /// # Drop behavior (cancel-on-drop)
 ///
 /// If this future is dropped while the operation is in-flight, the slab slot is
-/// transitioned to [`Cancelled`](rivio_uring::OpSlot::Cancelled) and an
-/// `AsyncCancel` is submitted to the kernel. Any kernel-referenced data (buffers,
-/// address output slots) is extracted via [`take_kernel_residual`](rivio_uring::op::Op::take_kernel_residual)
+/// transitioned to `cancelled` and an `AsyncCancel` is submitted to the kernel.
+/// Any kernel-referenced data (buffers, address output slots) is extracted via
+/// [`take_kernel_residual`](rivio_uring::op::Op::take_kernel_residual)
 /// and stored in the slab until the CQE arrives — preventing use-after-free.
 ///
 /// This makes `OpFuture` safe to use in `select!`, timeouts, and task cancellation

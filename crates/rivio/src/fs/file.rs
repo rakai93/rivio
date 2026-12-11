@@ -629,7 +629,7 @@ struct BlockingFtruncate {
 /// Future returned by [`File::ftruncate`].
 ///
 /// On kernels >= 6.9, this uses `IORING_OP_FTRUNCATE` via `io_uring` and implements
-/// [`Chainable`]. On older kernels, falls back to a synchronous `ftruncate(2)` syscall
+/// [`ChainableOps`]. On older kernels, falls back to a synchronous `ftruncate(2)` syscall
 /// and does not support chaining.
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]
@@ -852,7 +852,7 @@ impl<'a, K: ReadKind> RecoverableFuture for ReadFuture<'a, K> {
 /// A [`ReadFuture`] adapter that preserves the read buffer on error.
 ///
 /// Created by [`ReadFuture::recoverable`]. On success the result is the same as
-/// [`ReadFuture`]. On error, the buffer can be reclaimed via [`OpError::into_recoverable`].
+/// [`ReadFuture`]. On error, the buffer can be reclaimed via [`rivio_uring::op::OpError::into_recoverable`].
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]
 pub struct RecoverableReadFuture<'a, K: ReadKind> {
@@ -1047,7 +1047,7 @@ impl<'a, K: WriteKind> RecoverableFuture for WriteFuture<'a, K> {
 /// A [`WriteFuture`] adapter that preserves the write buffer on error.
 ///
 /// Created by [`WriteFuture::recoverable`]. On success the result is the same as
-/// [`WriteFuture`]. On error, the buffer can be reclaimed via [`OpError::into_recoverable`].
+/// [`WriteFuture`]. On error, the buffer can be reclaimed via [`rivio_uring::op::OpError::into_recoverable`].
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]
 pub struct RecoverableWriteFuture<'a, K: WriteKind> {

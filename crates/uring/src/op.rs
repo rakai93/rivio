@@ -48,7 +48,8 @@ use crate::{
 ///
 /// When an `io_uring` operation that holds owned buffers fails, the buffers are
 /// extracted via [`CheckedOp::recover`] and attached to this error type. Callers
-/// who need to reclaim the buffer (e.g. for retries) can access it via [`Self::recoverable`].
+/// who need to reclaim the buffer (e.g. for retries) can access it via
+/// [`Self::into_recoverable()`] or [`Self::into_parts`].
 ///
 /// For operations without recoverable resources, `R` is `()` and the type behaves
 /// identically to a plain error report.
@@ -297,8 +298,8 @@ pub use getsockname::*;
 
 /// Data that must remain allocated while the kernel may still hold references to it.
 ///
-/// Stored in the ring slab's [`OpSlot::Cancelled`](crate::OpSlot::Cancelled) variant
-/// until all CQEs for the cancelled operation have been received.
+/// Stored in the ring slab's `Cancelled` variant until all CQEs for the cancelled operation
+/// have been received.
 pub type KernelResidual = Option<Box<dyn std::any::Any>>;
 
 /// Trait implemented by all types that represent ``io_uring`` operations.
@@ -322,7 +323,7 @@ pub trait Op: fmt::Debug + 'static {
     /// Called by the [`crate::Uring`] object once this operation is completed.
     ///
     /// The CQE is passed so the operation can extract relevant data.
-    /// Note that the entry *is not* checked for errors (e.g. negative values in [`io_uring_cqe::res`]),
+    /// Note that the entry *is not* checked for errors (e.g. negative values in [`Cqe::result`]),
     /// so this is part of the operation's [`Op::complete`] logic. For example, operations still want
     /// to mark themselves as complete even in error cases.
     ///
@@ -363,7 +364,7 @@ pub trait Op: fmt::Debug + 'static {
 ///
 /// [`StoresOp::op_mut`] must return a pinned reference that remains valid for
 /// as long as `self` is pinned and alive. The returned reference must point to
-/// the same operation that was originally submitted via [`Uring::enqueue`].
+/// the same operation that was originally submitted via [`crate::Uring::enqueue`].
 pub unsafe trait StoresOp {
     /// Returns a pinned mutable reference to the inner operation for CQE processing.
     fn op_mut(self: Pin<&mut Self>) -> Pin<&mut dyn Op>;
@@ -390,9 +391,9 @@ pub trait CheckedOp: fmt::Debug + 'static {
 
     /// Formats a description of this operation into the given formatter.
     ///
-    /// The passed format should complete a sentence, e.g. "failed to <description>".
+    /// The passed format should complete a sentence, e.g. "failed to *description*".
     ///
-    /// This method has the same signature as [`Debug`] and [`Display`].
+    /// This method has the same signature as [`fmt::Debug`] and [`fmt::Display`].
     // Explicit `'p` given for mockall
     #[allow(clippy::missing_errors_doc, clippy::elidable_lifetime_names)]
     fn description<'f>(&self, f: &mut fmt::Formatter<'f>) -> fmt::Result;
@@ -404,7 +405,7 @@ pub trait CheckedOp: fmt::Debug + 'static {
 
     /// Checks if the given CQE contains an error.
     ///
-    /// By default, this call delegates to [`check_io_error`].
+    /// By default, this function returns errors on negative [`Cqe::result`] values.
     ///
     /// # Errors
     ///
@@ -417,7 +418,7 @@ pub trait CheckedOp: fmt::Debug + 'static {
     /// Called by the [`crate::Uring`] object once this operation is completed.
     ///
     /// The CQE is passed so the operation can extract relevant data.
-    /// Note that the entry *is* already checked for errors (e.g. negative values in [`io_uring_cqe::res`]),
+    /// Note that the entry *is* already checked for errors (e.g. negative values in [`Cqe::result`]),
     /// so if this method is called the CQE contains non-error data.
     fn complete_ok(self: Pin<&mut Self>, cqe: &mut Cqe) -> Self::Ok;
 
@@ -1006,33 +1007,6 @@ impl<B: StableBuf + Debug> Debug for UsingBuf<B> {
     }
 }
 
-/// Wraps a [`UsingBuf`] with a single [`iovec`] for use in send-message operations.
-///
-/// Created via [`IntoSendMsgKind`] conversion from [`UsingBuf`]. The extra iovec
-/// field is only present when the buffer is used with [`SendMsg`](super::SendMsg),
-/// keeping [`UsingBuf`] itself unchanged for regular send/write operations.
-pub struct UsingBufIovec<B: StableBuf> {
-    pub(crate) inner: UsingBuf<B>,
-    pub(crate) iovec: MaybeUninit<iovec>,
-}
-
-impl<B: StableBuf + Debug> Debug for UsingBufIovec<B> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("UsingBufIovec")
-            .field("inner", &self.inner)
-            .finish_non_exhaustive()
-    }
-}
-
-/// Creates a [`UsingBufIovec`] wrapping the given buffer for send-message operations.
-#[inline]
-pub fn using_buf_iovec<B: StableBuf>(buffer: B) -> UsingBufIovec<B> {
-    UsingBufIovec {
-        inner: using_buf(buffer),
-        iovec: MaybeUninit::uninit(),
-    }
-}
-
 /// Wraps a [`Registered`] + [`Buf`]
 /// buffer for use in fixed-buffer write or send operations.
 ///
@@ -1107,6 +1081,29 @@ impl<B: Registered + StableBuf + Debug> Debug for UsingBufRegistered<B> {
             d.field(&"<taken>");
         }
         d.finish()
+    }
+}
+
+/// Wraps a [`UsingBuf`] with a single [`iovec`] for use in send-message operations.
+pub struct UsingBufIovec<B: StableBuf> {
+    pub(crate) inner: UsingBuf<B>,
+    pub(crate) iovec: MaybeUninit<iovec>,
+}
+
+impl<B: StableBuf + Debug> Debug for UsingBufIovec<B> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UsingBufIovec")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Creates a [`UsingBufIovec`] wrapping the given buffer for send-message operations.
+#[inline]
+pub fn using_buf_iovec<B: StableBuf>(buffer: B) -> UsingBufIovec<B> {
+    UsingBufIovec {
+        inner: using_buf(buffer),
+        iovec: MaybeUninit::uninit(),
     }
 }
 
@@ -1426,10 +1423,6 @@ impl<L: BufMutList, const N: usize> fmt::Debug for UsingBufMutVectored<L, N> {
 }
 
 /// Wraps a [`UsingBufMut`] with a single [`iovec`] for use in recv-message operations.
-///
-/// Created via [`using_buf_mut_iovec`]. The extra iovec field is only present
-/// when the buffer is used with [`RecvMsg`](super::RecvMsg), keeping
-/// [`UsingBufMut`] itself unchanged for regular recv/read operations.
 pub struct UsingBufMutIovec<B: StableBufMut> {
     pub(crate) inner: UsingBufMut<B>,
     pub(crate) iovec: MaybeUninit<iovec>,
@@ -1638,8 +1631,7 @@ pub trait ProvidedBufferSource: SplittableRawSlice + Sized {
 /// Wraps a provided buffer group for use in multishot read or recv operations.
 ///
 /// The resulting [`UsingGroup`] signals to the operation that the kernel should select a buffer
-/// from the group automatically. The kernel returns the chosen buffer's index in the CQE flags,
-/// which [`UsingGroup::pop_from_cqe`] uses to retrieve and advance the filled buffer.
+/// from the group automatically. The kernel returns the chosen buffer's index in the CQE flags.
 // `Into<Cow<Group<S>>>` accepts both references to groups as well as groups.
 // This is convenient for the caller so an explicit clone can be omitted.
 #[inline]
@@ -1653,8 +1645,6 @@ pub fn using_group<'s, S: ProvidedBufferSource + 's>(
 /// Created via [`using_group`].
 ///
 /// The kernel selects a buffer from the group and returns its index in the CQE flags.
-/// Call [`UsingGroup::pop_from_cqe`] in the operation's completion handler to retrieve
-/// the populated buffer.
 #[derive(derive_more::Debug, derive_more::Deref, derive_more::DerefMut)]
 pub struct UsingGroup<S: ProvidedBufferSource>(Group<S>);
 

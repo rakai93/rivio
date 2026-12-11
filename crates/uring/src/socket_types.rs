@@ -1,7 +1,4 @@
 //! Socket domain and type definitions shared across the crate.
-//!
-//! These types are used both by socket operations ([`crate::op::Socket`], when available)
-//! and by the socket address system ([`crate::socket_addr`]) which is always present.
 
 use bitflags::bitflags;
 

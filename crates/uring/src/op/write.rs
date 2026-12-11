@@ -25,7 +25,7 @@ pub trait WriteKind: fmt::Debug + 'static {
 
     /// Formats a description of this operation into the given formatter.
     ///
-    /// The passed format should complete a sentence, e.g. "write to file <description>".
+    /// The passed format should complete a sentence, e.g. "write to file *description*".
     ///
     /// This method has the same signature as [`fmt::Debug`] and [`fmt::Display`].
     ///

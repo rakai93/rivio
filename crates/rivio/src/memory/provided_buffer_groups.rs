@@ -35,10 +35,7 @@ use crate::{
 /// A collection of provided buffer groups managed by an [`crate::executor::Executor`].
 ///
 /// This collection takes care of assigning buffer group IDs and automatically
-/// re-provides unused slices. To achieve this, a handle to the current executor
-/// must be passed to [`ProvidedBufferGroups::create_group`] (or use
-/// [`ProvidedBufferGroups::create_group_in_current`] if there is an active executor).
-/// A callback will be registered at the executor to re-register all unused slices.
+/// re-provides unused slices.
 ///
 /// Note that this collection does not own the created groups nor keep them alive.
 /// The user must store the returned [`Group`] handle somewhere in order to use it anyways,

@@ -1,8 +1,7 @@
 //! A set of spawned tasks whose results are returned in completion order.
 //!
 //! [`TaskSet`] allows spawning multiple futures into background tasks and
-//! collecting their results as they complete. It implements [`Stream`], so
-//! results can be consumed via [`StreamExt::next`].
+//! collecting their results via the [`Stream`] trait as they complete.
 //!
 //! Dropping the set cancels all remaining tasks automatically.
 //!

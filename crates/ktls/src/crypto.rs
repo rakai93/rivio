@@ -33,7 +33,8 @@ use crate::Error;
 ///
 /// Construct a `CryptoInfo` via the [`TryFrom`] implementation, which takes a
 /// `(SupportedCipherSuite, (u64, ConnectionTrafficSecrets))` tuple produced by
-/// [`rustls::KernelConnection::dangerous_into_kernel_connection`].
+/// [`rustls::client::UnbufferedClientConnection::dangerous_into_kernel_connection`] or
+/// [`rustls::server::UnbufferedServerConnection::dangerous_into_kernel_connection`].
 #[derive(Debug)]
 pub enum CryptoInfo {
     /// AES-128-GCM (TLS 1.3 `TLS_AES_128_GCM_SHA256`).

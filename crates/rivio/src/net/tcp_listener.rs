@@ -33,7 +33,7 @@ const DEFAULT_LISTEN_BACKLOG: i32 = 1024;
 /// TCP listener that accepts incoming connections.
 ///
 /// By default, this type uses IPv6 addresses which also support IPv4 via address mapping.
-/// To support IPv4 only, [`rivio_uring::op::Ipv4SocketAddr`] can be passed as generic type.
+/// To support IPv4 only, [`rivio_uring::socket_addr::Ipv4SocketAddr`] can be passed as generic type.
 pub struct TcpListener<A: AsSocketAddr = Ipv6SocketAddr> {
     socket: Socket<A>,
 }

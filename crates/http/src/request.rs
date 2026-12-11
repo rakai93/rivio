@@ -1,8 +1,8 @@
 //! Zero-copy HTTP request types.
 //!
 //! [`Request`] is a thin handle (~8 bytes) that points to heap-allocated request
-//! data ([`RequestInner`]). The inner data holds a buffer and byte ranges
-//! for URI and headers — no per-request copies.
+//! data. The inner data holds a buffer and byte ranges for URI and headers —
+//! no per-request copies.
 //!
 //! The `Buf` type parameter controls buffer ownership:
 //! - [`IoBufferView`] for incoming (parsed) requests — zero-copy, read-only

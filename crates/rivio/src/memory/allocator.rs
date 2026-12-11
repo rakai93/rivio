@@ -198,7 +198,7 @@ impl Allocator<RegisteredSlice<Aligned>> {
     }
 }
 
-/// An allocated chunk that is returned by [`Allocator::alloc`].
+/// A chunk of memory allocated from an [`Allocator`].
 ///
 /// This chunk implements [`StableRawSlice`] as well as other traits based
 /// on the original slice and its chunk type.

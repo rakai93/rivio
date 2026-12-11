@@ -173,7 +173,7 @@ Unit tests are written from the caller's perspective and use a mock executor tha
 
 Follow the [Conventional Commits](https://www.conventionalcommits.org/) specification.
 
-Format: `<type>(<scope>): <description>`
+Format: `<type>(<scope>): *description*`
 
 Types:
 - `feat`: New feature

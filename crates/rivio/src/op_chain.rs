@@ -4,7 +4,7 @@
 //! into a single future that submits them as a linked chain. The kernel executes
 //! linked operations sequentially without additional roundtrips.
 //!
-//! Use the [`.chain()`](Chainable::chain) method on any [`Chainable`] future:
+//! Use the [`.chain()`](ChainableOps::chain) method on any [`Chainable`] future:
 //!
 //! ```
 //! # use std::io::Write;
@@ -47,7 +47,7 @@
 //! # }
 //! ```
 //!
-//! Use [`.timeout()`](Chainable::timeout) to cancel an operation if it
+//! Use [`.timeout()`](ChainableOps::timeout) to cancel an operation if it
 //! doesn't complete within a deadline:
 //!
 //! ```
@@ -84,7 +84,7 @@ use crate::{Result, executor::Executor, op_timeout::OpTimeout};
 
 /// A collected set of raw operation pointers for linked submission.
 ///
-/// Used by [`Chainable::collect_op_ptrs`] to gather all operations
+/// Used by [`ChainableOps::collect_op_ptrs_and_mark_submitted`] to gather all operations
 /// in a chain before submitting them as a linked batch.
 #[derive(Default)]
 pub struct OpPtrs(pub(crate) SmallVec<[*mut dyn Op; 3]>);
@@ -99,7 +99,7 @@ impl OpPtrs {
     /// Adds an operation pointer to the collection.
     ///
     /// Storing the pointer is safe — the safety obligation is on the consumer
-    /// ([`Uring::enqueue_linked`]) which requires all pointers to remain valid
+    /// ([`crate::uring::Uring::enqueue_linked`]) which requires all pointers to remain valid
     /// and pinned until their CQEs are processed.
     #[inline]
     pub fn push(&mut self, op: *mut dyn Op) {
@@ -202,7 +202,7 @@ impl<T> Chainable for T where T: ChainableOps + Future<Output = Result<T::Ok>> +
 
 /// Two futures chained for linked sequential execution.
 ///
-/// Created by calling [`.chain()`](Chainable::chain) on a [`Chainable`] future.
+/// Created by calling [`.chain()`](ChainableOps::chain) on a [`Chainable`] future.
 /// All operations in the chain are submitted to the kernel as a single linked
 /// batch on the first poll. The left future is driven to completion first,
 /// then the right.

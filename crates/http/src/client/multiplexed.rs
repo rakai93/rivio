@@ -1,7 +1,7 @@
 //! Concurrent HTTP/2 connection handle.
 //!
 //! [`MultiplexedConnection`] allows multiple concurrent requests over a single
-//! HTTP/2 connection. Each [`send(&self)`](MultiplexedConnection::send) call
+//! HTTP/2 connection. Each [`request(&self)`](MultiplexedConnection::request) call
 //! allocates a new HTTP/2 stream. A semaphore limits concurrency to the number
 //! of streams requested at creation time.
 //!
@@ -16,17 +16,15 @@
 //!
 //! # Shared connections
 //!
-//! Two `MultiplexedConnection`s for the same origin may share the same
+//! Two [`MultiplexedConnection`]s for the same origin may share the same
 //! `Rc<Http2Connection>` (typical when [`PoolConfig::max_h2_connections`](
 //! crate::client::pool::PoolConfig) is 1). Both then enforce **only** their
 //! own local `num_streams` semaphores — the connection additionally enforces the
 //! peer's `SETTINGS_MAX_CONCURRENT_STREAMS`. When the sum of `num_streams`
-//! across handles exceeds the connection's capacity, `send` calls block inside
-//! [`Http2Connection::allocate_stream_id`](crate::codec::http2::connection::Http2Connection::allocate_stream_id)
+//! across handles exceeds the connection's capacity, `send` calls block
 //! until a slot frees up or the peer raises the limit. Callers see
-//! [`ClientError::ConnectionClosing`]
-//! only when the connection is genuinely going away (peer GOAWAY or
-//! local close), never for transient saturation.
+//! [`ClientError::ConnectionClosing`] only when the connection is genuinely
+//! going away (peer GOAWAY or local close), never for transient saturation.
 //!
 //! # Example
 //!

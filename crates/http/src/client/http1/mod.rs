@@ -1,7 +1,4 @@
 //! HTTP/1.1 client protocol helpers.
-//!
-//! Provides [`receive_response_headers`] for parsing HTTP/1.1 response headers
-//! and [`Http1Config`] for protocol configuration.
 
 pub mod upgrade;
 

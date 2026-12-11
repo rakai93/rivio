@@ -51,7 +51,7 @@
 //! [`ClientBuilder::connect_layer`] for connection-establishment layers.
 //!
 //! Request layers wrap every send operation — they apply uniformly whether
-//! the request is sent via [`Client::send`], a [`Connection`] handle, or a
+//! the request is sent via [`Client::request`], a [`Connection`] handle, or a
 //! [`MultiplexedConnection`]. Common uses: concurrency limiting, per-request
 //! timeouts.
 //!
@@ -108,7 +108,7 @@ pub mod error;
 #[cfg(feature = "http1")]
 pub mod http1;
 #[cfg(feature = "http2")]
-pub(crate) mod http2;
+pub mod http2;
 pub mod layer;
 #[cfg(feature = "tls")]
 pub(crate) mod maybe_tls_stream;
@@ -120,7 +120,7 @@ pub mod proxy;
 pub mod push;
 pub mod redirect;
 pub(crate) mod request_service;
-pub(crate) mod request_types;
+pub mod request_types;
 pub mod tls_policy;
 
 pub use connection::{Connection, Protocol};
@@ -685,7 +685,7 @@ impl<R: DnsResolver, P: TlsPolicy, CL, RL, PS> ClientBuilder<R, P, CL, RL, PS> {
     /// Layers wrap the request lifecycle (the protocol send operation) and
     /// can add concurrency limiting, per-request timeouts, or custom behavior.
     /// These layers apply uniformly to all requests — whether sent via
-    /// [`Client::send`], a [`Connection`] handle, or a
+    /// [`Client::request`], a [`Connection`] handle, or a
     /// [`MultiplexedConnection`].
     ///
     /// # Panics

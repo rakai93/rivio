@@ -34,7 +34,8 @@ pub use rwlock::{
     OwnedRwLockReadGuard, OwnedRwLockWriteGuard, RwLock, RwLockReadGuard, RwLockWriteGuard,
 };
 pub use semaphore::{
-    AcquirePrioritized, AcquirePrioritizedOwned, OwnedSemaphoreGuard, Semaphore, SemaphoreGuard,
+    Acquire, AcquireOwned, AcquirePrioritized, AcquirePrioritizedOwned, OwnedSemaphoreGuard,
+    Semaphore, SemaphoreGuard,
 };
 
 #[cfg(test)]

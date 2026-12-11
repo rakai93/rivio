@@ -1,11 +1,4 @@
-//! Internal utility types and adapters used across the rivio crate.
-//!
-//! This module is not part of the public API. The submodules provide:
-//!
-//! - [`PowerOfTwo`] — a numeric newtype that guarantees its value is a non-zero power of
-//!   two, used for alignment and block-size constraints throughout the crate.
-//! - [`tests`] (gated by the `testing` feature) — shared test utilities such as `make_executor`
-//!   and `cqe_with_result` used by unit tests across the crate.
+//! Utility types and adapters used across the rivio crate.
 
 pub mod buf_reader;
 pub mod buf_writer;

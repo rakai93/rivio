@@ -21,10 +21,10 @@ use super::IncomingBody;
 /// originating connection handle, plus an optional semaphore permit for
 /// concurrent stream limiting.
 ///
-/// - From [`Connection::send(&mut self)`](crate::client::connection::Connection::send):
+/// - From [`Connection::request(&mut self)`](crate::client::connection::Connection::request):
 ///   the `'conn` lifetime borrows the connection exclusively, preventing
 ///   concurrent requests until the body is dropped.
-/// - From [`MultiplexedConnection::send(&self)`](crate::client::multiplexed::MultiplexedConnection::send):
+/// - From [`MultiplexedConnection::send(&self)`](crate::client::multiplexed::MultiplexedConnection::request):
 ///   the `'conn` lifetime prevents dropping the connection while bodies are
 ///   alive, and the held [`OwnedSemaphoreGuard`] releases a stream permit on
 ///   drop.

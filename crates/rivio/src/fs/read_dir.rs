@@ -116,7 +116,7 @@ impl std::future::Future for ReadDirFuture {
 /// excluding `.` and `..`.
 ///
 /// Call [`close()`](Self::close) to explicitly close the directory file descriptor,
-/// or wrap in [`CloseGuard`](crate::CloseGuard) for cancellation-safe patterns.
+/// or wrap in [`CloseGuard`](crate::close_guard::CloseGuard) for cancellation-safe patterns.
 /// Dropping without an explicit close will still close the fd but emits a warning.
 pub struct ReadDir {
     dir_path: PathBuf,

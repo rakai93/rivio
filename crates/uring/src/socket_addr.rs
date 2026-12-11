@@ -802,52 +802,6 @@ unsafe impl AsSocketAddr for AnySocketAddr {
     }
 }
 
-/// Zero-sized type representing the absence of a control message buffer.
-///
-/// Use this as the `CmsgBuffer` associated type for [`SendMsgKind`](crate::op::SendMsgKind) /
-/// [`RecvMsgKind`](crate::op::RecvMsgKind) implementations that do not carry control messages.
-/// Analogous to [`NoSocketAddr`] for the address type parameter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NoCmsg;
-
-impl bytes::Buf for NoCmsg {
-    fn remaining(&self) -> usize {
-        0
-    }
-
-    fn chunk(&self) -> &[u8] {
-        &[]
-    }
-
-    fn advance(&mut self, cnt: usize) {
-        assert!(cnt == 0, "cannot advance NoCmsg");
-    }
-}
-
-// SAFETY: `remaining_mut()` always returns 0, so `advance_mut` will never be called
-// with a non-zero value.
-unsafe impl bytes::BufMut for NoCmsg {
-    fn remaining_mut(&self) -> usize {
-        0
-    }
-
-    fn chunk_mut(&mut self) -> &mut bytes::buf::UninitSlice {
-        // SAFETY: An empty slice is always valid.
-        unsafe {
-            bytes::buf::UninitSlice::from_raw_parts_mut(std::ptr::NonNull::dangling().as_ptr(), 0)
-        }
-    }
-
-    unsafe fn advance_mut(&mut self, cnt: usize) {
-        assert!(cnt == 0, "cannot advance NoCmsg");
-    }
-}
-
-// SAFETY: NoCmsg has zero capacity. chunk() returns an empty slice with no backing memory.
-unsafe impl crate::memory::StableBuf for NoCmsg {}
-// SAFETY: NoCmsg has zero capacity. chunk_mut() returns a dangling empty slice — no allocation.
-unsafe impl crate::memory::StableBufMut for NoCmsg {}
-
 #[cfg(test)]
 mod tests {
     use std::{

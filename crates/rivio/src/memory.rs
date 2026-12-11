@@ -23,7 +23,6 @@
 //!
 //! # Alignment
 //!
-//! The [`aligned`] submodule provides page-aligned allocation, required for direct I/O.
 //! Callers should use [`crate::fs::DioFile::alloc_dio_buffer`] rather than constructing
 //! aligned buffers directly.
 
@@ -34,9 +33,7 @@ use rivio_uring::memory::{StableBuf, registered_slice::Registered};
 
 pub(crate) mod aligned;
 pub(crate) mod allocator;
-pub use allocator::AllocatedChunk;
-#[cfg(feature = "testing")]
-pub use allocator::Allocator;
+pub use allocator::{AllocatedChunk, Allocator};
 pub mod io;
 pub mod io_view;
 pub use io_view::IoBufferView;

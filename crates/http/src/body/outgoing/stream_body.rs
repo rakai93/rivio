@@ -15,13 +15,10 @@ use super::{BodyWriter, OutgoingBody};
 
 /// A streaming body of unknown length.
 ///
-/// Each item from the wrapped [`Stream`] is sent zero-copy via its
+/// Each item from the wrapped [`Stream`] is sent potentially zero-copy via its
 /// [`IntoSendKind`] implementation. The content length is unknown, so the
 /// connection layer uses chunked transfer-encoding (HTTP/1.1) or unframed
 /// DATA frames (HTTP/2). Protocol framing is handled by [`BodyWriter`].
-///
-/// The stream yields items implementing both [`Buf`] (to determine chunk
-/// size) and [`IntoSendKind`] (to control the send mechanism).
 pub struct StreamBody<S> {
     stream: S,
 }

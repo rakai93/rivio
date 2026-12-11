@@ -60,7 +60,7 @@ where
 
 /// The work future for [`TimeoutService`].
 ///
-/// Polls the inner future against a dedicated [`Timer`]. If the timer fires
+/// Wraps the inner future into a [`time::Timeout`]. If the timer fires
 /// before the inner future completes, returns [`Error::Elapsed`].
 #[pin_project]
 #[must_use = "futures do nothing unless polled"]

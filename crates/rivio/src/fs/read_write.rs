@@ -2,8 +2,8 @@
 //!
 //! These helpers provide ergonomic one-shot file I/O without requiring manual buffer management:
 //!
-//! - [`read`] — reads a file's entire content into a chosen target type
-//! - [`write`] — creates or truncates a file and writes content into it
+//! - [`read()`] — reads a file's entire content into a chosen target type
+//! - [`write()`] — creates or truncates a file and writes content into it
 //!
 //! Both functions leverage `io_uring` for fully asynchronous operation and prefer registered
 //! I/O memory where available.

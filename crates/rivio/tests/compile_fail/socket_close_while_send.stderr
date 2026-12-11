@@ -1,13 +1,11 @@
-error[E0432]: unresolved import `rivio::net::Socket`
- --> tests/compile_fail/socket_close_while_send.rs:4:5
-  |
-4 | use rivio::net::Socket;
-  |     ^^^^^^^^^^^^------
-  |                 |
-  |                 no `Socket` in `net`
-  |
-help: a similar name exists in the module (notice the capitalization)
-  |
-4 - use rivio::net::Socket;
-4 + use rivio::net::socket;
-  |
+error[E0505]: cannot move out of `socket` because it is borrowed
+  --> tests/compile_fail/socket_close_while_send.rs:9:5
+   |
+ 7 | fn close_socket_while_send_pending(socket: Socket<Ipv6SocketAddr>) {
+   |                                    ------ binding `socket` declared here
+ 8 |     let future = socket.send(using_buf(rivio::uring::memory::cursor::Cursor::new(vec![1u8; 32])), SendFlags::empty());
+   |                  ------ borrow of `socket` occurs here
+ 9 |     socket.close(); // ERROR: cannot move `socket` because it is borrowed
+   |     ^^^^^^ move out of `socket` occurs here
+10 |     drop(future);
+   |          ------ borrow later used here

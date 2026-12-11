@@ -669,7 +669,7 @@ impl Uring {
     /// # Safety
     ///
     /// - `index` must refer to a live slot returned by [`enqueue`](Self::enqueue)
-    ///   that has not yet been removed by [`process_cqe`](Self::process_cqe).
+    ///   that has not yet been removed by any poll method
     /// - For Active slots: the new waker's backing allocation must remain valid
     ///   for the remaining lifetime of the slot (same requirement as
     ///   [`enqueue`](Self::enqueue)).
@@ -703,7 +703,7 @@ impl Uring {
     /// # Safety
     ///
     /// `index` must refer to a live slot returned by [`enqueue`](Self::enqueue)
-    /// that has not yet been removed by [`process_cqe`](Self::process_cqe).
+    /// that has not yet been removed by a poll call.
     ///
     /// # Panics
     ///
@@ -776,7 +776,7 @@ impl Uring {
     /// # Safety
     ///
     /// `index` must refer to a live slot returned by [`enqueue`](Self::enqueue)
-    /// that has not yet been removed by [`process_cqe`](Self::process_cqe).
+    /// that has not yet been removed by a poll call.
     ///
     /// # Panics
     ///

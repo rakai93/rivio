@@ -394,8 +394,8 @@ pub(crate) fn blocking_syscall(ret: i32) -> Result<i32> {
 /// Error type used by this crate.
 #[derive(thiserror::Error)]
 pub enum Error {
-    /// Returned when [`Executor::block_on`] is called while an executor is already active
-    /// on the current thread.
+    /// Returned when [`crate::executor::Executor::block_on`] is called while an executor is
+    /// already active on the current thread.
     #[error("an executor is already entered in the current thread")]
     Enter,
     /// A kernel I/O operation failed. Use [`Error::downcast_io`] to retrieve the underlying
@@ -424,9 +424,9 @@ pub enum Error {
     /// A thread in an [`ExecutorPool`](crate::executor::ExecutorPool) panicked.
     ///
     /// The panic payload is preserved and can be accessed via
-    /// [`Error::panic_payload`].
+    /// [`Error::take_panic_payload`].
     #[error("pool thread panicked")]
-    ThreadPanicked(std::sync::Mutex<Box<dyn std::any::Any + Send>>),
+    ThreadPanicked(std::sync::Mutex<Option<Box<dyn std::any::Any + Send>>>),
     /// A catch-all variant for errors that do not fit any of the above categories.
     #[error(transparent)]
     Other(Box<dyn std::error::Error + Send + Sync>),
@@ -440,24 +440,16 @@ impl Error {
 
     /// Takes the panic payload from a [`Error::ThreadPanicked`] variant.
     ///
-    /// The returned value can be inspected via [`Any::downcast_ref`] or passed to
+    /// The returned value can be inspected or passed to
     /// [`std::panic::resume_unwind`] to propagate the panic.
     ///
     /// Returns [`None`] if this is not a `ThreadPanicked` variant or if the
     /// payload was already taken.
-    ///
-    /// [`Any::downcast_ref`]: std::any::Any::downcast_ref
     pub fn take_panic_payload(&self) -> Option<Box<dyn std::any::Any + Send>> {
         match self {
             Self::ThreadPanicked(mutex) => {
                 let mut guard = mutex.lock().ok()?;
-                let payload = std::mem::replace(&mut *guard, Box::new(()));
-                // Return None if the payload was already taken (replaced with ())
-                if payload.is::<()>() {
-                    None
-                } else {
-                    Some(payload)
-                }
+                std::mem::take(&mut *guard)
             }
             _ => None,
         }

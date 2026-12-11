@@ -65,10 +65,10 @@ use self::http2::Http2Body;
 /// Provides [`recv`](Self::recv) to receive body data with automatic framing.
 /// The internal representation depends on the protocol used (HTTP/1.1 or HTTP/2),
 /// but the public API is identical for both.
-///
-/// `S: SocketMethods` is required because the inner [`Http2Body<S>`] carries
-/// the bound (forced by its `Drop` impl); Rust requires the same bound on
-/// every type that holds a `Http2Body<S>` field.
+//
+// `S: SocketMethods` is required because the inner [`Http2Body<S>`] carries
+// the bound (forced by its `Drop` impl); Rust requires the same bound on
+// every type that holds a `Http2Body<S>` field.
 pub struct IncomingBody<S: SocketMethods> {
     inner: IncomingBodyInner<S>,
 }

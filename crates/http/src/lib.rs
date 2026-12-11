@@ -71,37 +71,6 @@ pub mod status;
 mod tests;
 pub mod version;
 
-/// Commonly used types and functions for easy importing.
-///
-/// This module re-exports the types most frequently needed when working with
-/// `rivio-http`. A single `use rivio_http::prelude::*;` brings in the
-/// client, request/response types, body constructors, and HTTP primitives.
-///
-/// # What's included
-///
-/// - **Client**: [`Client`](crate::client::Client), [`Connection`](crate::client::Connection),
-///   [`MultiplexedConnection`](crate::client::MultiplexedConnection),
-///   [`PoolConfig`](crate::client::PoolConfig), [`Protocol`](crate::client::Protocol),
-///   [`ClientError`](crate::client::ClientError)
-/// - **Server**: [`serve`](crate::server::serve),
-///   [`serve_http1`](crate::server::serve_http1),
-///   [`serve_http2`](crate::server::serve_http2),
-///   [`Http1Config`](crate::server::Http1Config),
-///   [`Http2Config`](crate::server::Http2Config)
-/// - **Body types**: [`Empty`](crate::body::outgoing::Empty),
-///   [`Full`](crate::body::outgoing::Full),
-///   [`FileSend`](crate::body::outgoing::FileSend),
-///   [`StreamBody`](crate::body::outgoing::StreamBody),
-///   [`Multipart`](crate::body::outgoing::Multipart),
-///   [`MultipartBuilder`](crate::body::outgoing::MultipartBuilder),
-///   [`OutgoingBody`](crate::body::outgoing::OutgoingBody),
-///   [`IncomingBody`](crate::body::incoming::IncomingBody)
-/// - **HTTP primitives**: [`Method`], [`StatusCode`], [`Version`],
-///   [`Headers`](crate::headers::Headers), [`Origin`](crate::origin::Origin)
-/// - **Request/Response**: [`Request`](crate::request::Request),
-///   [`Response`](crate::response::Response),
-///   [`ResponseBuilder`](crate::response::ResponseBuilder),
-///   [`Url`](crate::request::Url)
 pub mod prelude {
     pub use crate::headers::Headers;
     pub use crate::method::Method;

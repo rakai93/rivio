@@ -31,7 +31,6 @@ use crate::{DnsResolver, ResolveError};
 ///     assert_eq!(addr, "93.184.216.34:443".parse().unwrap());
 /// }).unwrap();
 /// ```
-/// ```
 #[derive(Debug, Clone, Default)]
 pub struct FixedResolver {
     map: HashMap<String, Vec<IpAddr>>,

@@ -1,7 +1,8 @@
 [workspace]
 changelog_path = "./CHANGELOG.md"
-git_release_enable = false
 git_tag_enable = false
+git_tag_name = "v{{ version }}"
+git_release_enable = false
 pr_branch_prefix = "release/"
 pr_draft = true
 publish_all_features = true
@@ -24,6 +25,6 @@ body = """
 
 [[package]]
 name = "rivio"
-git_tag_name = "v{{ version }}"
 git_tag_enable = true
+git_tag_name = "v{{ version }}"
 git_release_enable = true

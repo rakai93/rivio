@@ -154,10 +154,13 @@ async fn test_https_roundtrip() {
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
     // Build server TLS config.
-    let mut server_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der.clone()], key_der)
-        .expect("valid server config");
+    let mut server_config =
+        rustls::ServerConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone()], key_der)
+            .expect("valid server config");
     server_config.alpn_protocols = vec![b"http/1.1".to_vec()];
     server_config.enable_secret_extraction = true;
     let server_config = Arc::new(server_config);
@@ -165,9 +168,12 @@ async fn test_https_roundtrip() {
     // Build client TLS config that trusts our self-signed cert.
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).expect("add cert to root store");
-    let mut client_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut client_config =
+        rustls::ClientConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     client_config.enable_secret_extraction = true;
     let client_config = Arc::new(client_config);
 
@@ -309,10 +315,13 @@ async fn test_http2_sendfile_roundtrip() {
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
     // Server TLS config: only h2 ALPN, forcing HTTP/2.
-    let mut server_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der.clone()], key_der)
-        .expect("valid server config");
+    let mut server_config =
+        rustls::ServerConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone()], key_der)
+            .expect("valid server config");
     server_config.alpn_protocols = vec![b"h2".to_vec()];
     server_config.enable_secret_extraction = true;
     let server_config = Arc::new(server_config);
@@ -320,9 +329,12 @@ async fn test_http2_sendfile_roundtrip() {
     // Client TLS config trusting our self-signed cert, offering h2.
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).expect("add cert to root store");
-    let mut client_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut client_config =
+        rustls::ClientConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     client_config.alpn_protocols = vec![b"h2".to_vec()];
     client_config.enable_secret_extraction = true;
     let client_config = Arc::new(client_config);
@@ -428,10 +440,13 @@ async fn test_http2_push_promise_roundtrip() {
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
     // Server TLS config: h2 only.
-    let mut server_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der.clone()], key_der)
-        .expect("valid server config");
+    let mut server_config =
+        rustls::ServerConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone()], key_der)
+            .expect("valid server config");
     server_config.alpn_protocols = vec![b"h2".to_vec()];
     server_config.enable_secret_extraction = true;
     let server_config = Arc::new(server_config);
@@ -439,9 +454,12 @@ async fn test_http2_push_promise_roundtrip() {
     // Client TLS config trusting self-signed cert.
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).expect("add cert to root store");
-    let mut client_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut client_config =
+        rustls::ClientConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     client_config.alpn_protocols = vec![b"h2".to_vec()];
     client_config.enable_secret_extraction = true;
     let client_config = Arc::new(client_config);

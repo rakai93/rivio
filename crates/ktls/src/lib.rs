@@ -98,8 +98,8 @@ use rivio::{
     },
 };
 use rustls::{
-    ClientConfig, ServerConfig, client::ClientConnectionData, kernel::KernelConnection,
-    pki_types::ServerName, server::ServerConnectionData,
+    ClientConfig, ServerConfig, client::ClientConnectionData, crypto::CryptoProvider,
+    kernel::KernelConnection, pki_types::ServerName, server::ServerConnectionData,
 };
 
 #[cfg(kernel_6_0)]
@@ -119,6 +119,26 @@ mod crypto;
 mod handshake;
 #[cfg(kernel_6_1)]
 pub(crate) mod recv_many;
+
+/// Install or get a default process-wide crypto provider.
+///
+/// The implementation depends on the crate features.
+pub fn global_crypto_provider() -> Arc<CryptoProvider> {
+    static PROVIDER: std::sync::LazyLock<Arc<CryptoProvider>> = std::sync::LazyLock::new(|| {
+        #[cfg(feature = "aws_lc_rs")]
+        {
+            Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+        }
+        #[cfg(feature = "ring")]
+        #[allow(deprecated)]
+        {
+            Arc::new(rustls::crypto::ring::default_provider())
+        }
+        #[cfg(not(any(feature = "aws_lc_rs", feature = "ring")))]
+        panic!("`global_crypto_provider` cannot determine default provider")
+    });
+    PROVIDER.clone()
+}
 
 /// Minimum control message buffer size for receiving `TLS_GET_RECORD_TYPE`
 /// ancillary data from kTLS.

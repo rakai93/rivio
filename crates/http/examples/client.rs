@@ -69,9 +69,13 @@ async fn main(args: Args) {
         for cert in certs {
             root_store.add(cert).expect("failed to add CA cert");
         }
-        let mut tls_config = rivio_ktls::rustls::ClientConfig::builder()
-            .with_root_certificates(root_store)
-            .with_no_client_auth();
+        let mut tls_config = rivio_ktls::rustls::ClientConfig::builder_with_provider(
+            rivio_ktls::global_crypto_provider(),
+        )
+        .with_safe_default_protocol_versions()
+        .expect("no safe default protocol versions available")
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
         tls_config.enable_secret_extraction = true;
         builder.tls_config(Arc::new(tls_config));
     }

@@ -324,18 +324,24 @@ fn make_tls_configs() -> (Arc<rustls::ServerConfig>, Arc<rustls::ClientConfig>) 
     let cert_der = cert.der().clone();
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
-    let mut server_config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der.clone()], key_der)
-        .expect("valid server config");
+    let mut server_config =
+        rustls::ServerConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der.clone()], key_der)
+            .expect("valid server config");
     server_config.alpn_protocols = vec![b"h2".to_vec()];
     server_config.enable_secret_extraction = true;
 
     let mut root_store = rustls::RootCertStore::empty();
     root_store.add(cert_der).expect("add cert");
-    let mut client_config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let mut client_config =
+        rustls::ClientConfig::builder_with_provider(rivio_ktls::global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     client_config.alpn_protocols = vec![b"h2".to_vec()];
     client_config.enable_secret_extraction = true;
 

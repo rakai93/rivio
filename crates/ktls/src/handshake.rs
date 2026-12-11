@@ -800,7 +800,7 @@ mod tests {
         ClientConfig, RootCertStore, client::UnbufferedClientConnection, pki_types::ServerName,
     };
 
-    use crate::Error;
+    use crate::{Error, global_crypto_provider};
 
     use super::{HandshakeProgress, TlsHandshake, TlsHandshakeDriver, handshake};
 
@@ -1108,7 +1108,9 @@ mod tests {
 
     fn valid_config() -> Arc<ClientConfig> {
         Arc::new(
-            ClientConfig::builder()
+            ClientConfig::builder_with_provider(global_crypto_provider())
+                .with_safe_default_protocol_versions()
+                .unwrap()
                 .with_root_certificates(RootCertStore::empty())
                 .with_no_client_auth(),
         )
@@ -1392,7 +1394,9 @@ mod tests {
     #[test_log::test]
     fn test_invalid_max_fragment_size_returns_configuration_error() {
         let socket = TestSocket::new();
-        let mut config = ClientConfig::builder()
+        let mut config = ClientConfig::builder_with_provider(global_crypto_provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_root_certificates(RootCertStore::empty())
             .with_no_client_auth();
         config.max_fragment_size = Some(32 * 1024);

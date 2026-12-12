@@ -5,6 +5,8 @@ git_tag_name = "v{{ version }}"
 git_release_enable = false
 pr_branch_prefix = "release/"
 pr_draft = true
+release_commits = "^feat[(:]"
+
 
 [changelog]
 body = """
@@ -17,14 +19,26 @@ body = """
 {% for footer in commit.footers -%}{% if footer.token == "Affected-Crate" and footer.value != package -%}{% set skip = true -%}{% endif -%}{% endfor -%}
 {% if not skip -%}
 {%- if commit.scope -%}
-- *({{commit.scope}})* {% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }}{%- if commit.links %} ({% for link in commit.links %}[{{link.text}}]({{link.href}}) {% endfor -%}){% endif %}
+- *({{commit.scope}})* {% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message | upper_first }}{%- if commit.links %} ({% for link in commit.links %}[{{link.text}}]({{link.href}}) {% endfor -%}){% endif %}
 {% else -%}
-- {% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }}
+- {% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message | upper_first }}
 {% endif -%}
 {% endif -%}
 {% endfor -%}
 {% endfor -%}
 """
+commit_parsers = [
+    { message = "^chore(deps)", group = "Dependency updates" },
+    { message = "^chore", skip = true },
+    { message = "^feat", group = "Features" },
+    { message = "^fix", group = "Fixes" },
+    { message = "^docs", group = "Documentation" },
+    { message = "^deprecated", group = "Deprecations" },
+    { message = "^.*", group = "Other" },
+]
+link_parsers = [
+    { pattern = "#(\\d+)", href = "https://github.com/rakai93/rivio/pull/$1"},
+]
 
 [[package]]
 name = "rivio"

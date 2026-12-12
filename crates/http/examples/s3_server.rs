@@ -238,17 +238,16 @@ struct ObjectMeta<'a> {
 
 /// Result of looking up an object: opened file handle, size, and raw sidecar data.
 struct ObjectInfo {
-    file: File,
+    file: CloseGuard<File>,
     size: u64,
     mtime: SystemTime,
-    sidecar: Option<IoBuffer>,
+    sidecar: IoBuffer,
 }
 
 impl ObjectInfo {
     /// Deserializes metadata zero-copy from the sidecar buffer.
-    fn meta(&self) -> Option<ObjectMeta<'_>> {
-        let buf = self.sidecar.as_ref()?;
-        postcard::from_bytes(buf.as_ref()).ok()
+    fn meta(&self) -> Result<ObjectMeta<'_>, Report<HandlerError>> {
+        postcard::from_bytes(&self.sidecar).change_context(HandlerError::Internal)
     }
 }
 
@@ -358,24 +357,28 @@ impl ObjectStore {
             parse_bucket_key(path).ok_or_else(|| Report::new(HandlerError::BadRequest))?;
         let obj_path = self.object_path(bucket, key);
 
-        let file = if self.serve_dio {
-            DioFile::open(&obj_path)
+        let file_future = async {
+            let file = if self.serve_dio {
+                DioFile::open(&obj_path)
+                    .await
+                    .change_context(HandlerError::NotFound)?
+                    .into_file()
+            } else {
+                File::open(&obj_path)
+                    .await
+                    .change_context(HandlerError::NotFound)?
+            };
+            let file = CloseGuard::new(file);
+            let stat = file
+                .statx(StatxFlags::empty(), StatxMask::SIZE | StatxMask::MTIME)
                 .await
-                .change_context(HandlerError::NotFound)?
-                .into_file()
-        } else {
-            File::open(&obj_path)
-                .await
-                .change_context(HandlerError::NotFound)?
+                .change_context(HandlerError::Internal)?;
+            Ok((file, stat))
         };
 
-        // Statx and sidecar read are independent — run concurrently.
         let sidecar_path = self.sidecar_path(bucket, key);
-        let (stat_result, sidecar) = rivio::join!(
-            file.statx(StatxFlags::empty(), StatxMask::SIZE | StatxMask::MTIME),
-            self.read_sidecar(&sidecar_path),
-        );
-        let stat = stat_result.change_context(HandlerError::Internal)?;
+        let ((file, stat), sidecar) =
+            rivio::try_join!(file_future, self.read_sidecar(&sidecar_path),)?;
 
         Ok(ObjectInfo {
             file,
@@ -397,9 +400,10 @@ impl ObjectStore {
 
     async fn list_buckets(&self) -> Result<Vec<S3Bucket>, Report<HandlerError>> {
         let mut buckets = Vec::new();
-        let mut entries = rivio::fs::read_dir(&self.root)
+        let entries = rivio::fs::read_dir(&self.root)
             .await
             .change_context(HandlerError::Internal)?;
+        let mut entries = CloseGuard::new(entries);
         while let Some(Ok(entry)) = entries.next().await {
             if entry.file_type() == FileType::Directory
                 && let Some(name) = entry.file_name().to_str()
@@ -409,7 +413,6 @@ impl ObjectStore {
                 });
             }
         }
-        let _ = Box::pin(entries.close()).detach();
         Ok(buckets)
     }
 
@@ -434,7 +437,7 @@ impl ObjectStore {
         out: &mut Vec<S3Object>,
         max_keys: usize,
     ) -> Result<(), Report<HandlerError>> {
-        let mut entries = rivio::fs::read_dir(dir).await.map_err(|e| {
+        let entries = rivio::fs::read_dir(dir).await.map_err(|e| {
             if let Some(err) = rivio::Error::downcast_io(&e)
                 && err.kind() == std::io::ErrorKind::NotFound
             {
@@ -443,6 +446,7 @@ impl ObjectStore {
                 e.change_context(HandlerError::Internal)
             }
         })?;
+        let mut entries = CloseGuard::new(entries);
         while let Some(Ok(entry)) = entries.next().await {
             if out.len() >= max_keys {
                 break;
@@ -463,7 +467,7 @@ impl ObjectStore {
                         .to_string_lossy()
                         .into_owned();
                     if rel.starts_with(prefix) {
-                        let size = self.read_sidecar_size(&full).await;
+                        let size = self.read_sidecar_size(&full).await?;
                         out.push(S3Object { key: rel, size });
                     }
                 }
@@ -474,25 +478,28 @@ impl ObjectStore {
                 _ => {}
             }
         }
-        let _ = Box::pin(entries.close()).detach();
         Ok(())
     }
 
     /// Reads a sidecar file into an IoBuffer for zero-copy deserialization.
-    async fn read_sidecar(&self, path: &Path) -> Option<IoBuffer> {
-        rivio::fs::read::<IoBuffer>(path).await.ok()
+    async fn read_sidecar(&self, path: &Path) -> Result<IoBuffer, Report<HandlerError>> {
+        rivio::fs::read::<IoBuffer>(path)
+            .await
+            .change_context(HandlerError::Internal)
     }
 
-    async fn read_sidecar_size(&self, obj_path: &Path) -> u64 {
+    async fn read_sidecar_size(&self, obj_path: &Path) -> Result<u64, Report<HandlerError>> {
         let mut name = obj_path.file_name().unwrap_or_default().to_os_string();
         name.push(".s3meta");
-        let sidecar = obj_path.with_file_name(name);
-        let Some(buf) = self.read_sidecar(&sidecar).await else {
-            return 0;
-        };
-        postcard::from_bytes::<ObjectMeta<'_>>(buf.as_ref())
-            .map(|m| m.size)
-            .unwrap_or(0)
+        let sidecar_path = obj_path.with_file_name(name);
+        let sidecar = self.read_sidecar(&sidecar_path).await?;
+        if sidecar.is_empty() {
+            Ok(0)
+        } else {
+            postcard::from_bytes::<ObjectMeta<'_>>(&sidecar)
+                .map(|m| m.size)
+                .change_context(HandlerError::Internal)
+        }
     }
 }
 
@@ -659,12 +666,7 @@ async fn handle_get_object<S: SocketMethods>(
     let path = req.uri().path().to_owned();
     let info = store.lookup_object(&path).await?;
 
-    let meta = info.meta();
-    let content_type = meta
-        .as_ref()
-        .map(|m| m.content_type)
-        .unwrap_or("application/octet-stream");
-    let etag = meta.as_ref().map(|m| m.etag);
+    let meta = info.meta()?;
 
     let range = req
         .headers()
@@ -684,14 +686,11 @@ async fn handle_get_object<S: SocketMethods>(
         (0, info.size)
     };
 
-    builder.header("content-type", content_type.as_bytes());
+    builder.header("content-type", meta.content_type.as_bytes());
     builder.header("last-modified", fmt_http_date(info.mtime).as_bytes());
-    if let Some(etag) = etag {
-        let val = format!("\"{etag}\"");
-        builder.header("etag", val.as_bytes());
-    }
+    builder.header("etag", format!("\"{}\"", meta.etag).as_bytes());
 
-    let body = FileSend::new(CloseGuard::new(info.file), offset, len);
+    let body = FileSend::new(info.file, offset, len);
     Ok(builder.body(BoxBody::new(body)))
 }
 
@@ -701,31 +700,15 @@ async fn handle_head_object<S: SocketMethods>(
 ) -> Result<OutgoingResponse<BoxBody<S>>, Report<HandlerError>> {
     let path = req.uri().path().to_owned();
     let info = store.lookup_object(&path).await?;
-    let ObjectInfo {
-        file,
-        size,
-        mtime,
-        sidecar,
-    } = info;
-    let _ = Box::pin(file.close()).detach();
 
-    let meta = sidecar
-        .as_ref()
-        .and_then(|buf| postcard::from_bytes::<ObjectMeta<'_>>(buf.as_ref()).ok());
-    let content_type = meta
-        .as_ref()
-        .map(|m| m.content_type)
-        .unwrap_or("application/octet-stream");
-    let etag = meta.as_ref().map(|m| m.etag);
+    let meta = info.meta()?;
 
     let mut builder = ResponseBuilder::new(StatusCode::OK);
-    builder.header("content-type", content_type.as_bytes());
-    builder.header("content-length", size.to_string().as_bytes());
-    builder.header("last-modified", fmt_http_date(mtime).as_bytes());
-    if let Some(etag) = etag {
-        let val = format!("\"{etag}\"");
-        builder.header("etag", val.as_bytes());
-    }
+    builder.header("content-type", meta.content_type.as_bytes());
+    builder.header("content-length", info.size.to_string().as_bytes());
+    builder.header("last-modified", fmt_http_date(info.mtime).as_bytes());
+    builder.header("etag", format!("\"{}\"", meta.etag).as_bytes());
+
     Ok(builder.body(BoxBody::new(Empty)))
 }
 

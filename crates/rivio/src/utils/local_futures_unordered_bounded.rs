@@ -12,11 +12,12 @@
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 
 use futures_util::Stream;
+use futures_util::task::AtomicWaker;
 use pin_project::pin_project;
 
 const BITS: usize = usize::BITS as usize;
@@ -71,10 +72,7 @@ enum SlotState<F> {
 
 struct SharedState {
     ready_words: Box<[AtomicUsize]>,
-    /// Parent waker behind a Mutex because `SlotWaker::wake_by_ref` may be called
-    /// from another thread (e.g., a future awaiting a cross-thread channel sends its
-    /// waker to the sender side).
-    parent_waker: Mutex<Option<Waker>>,
+    parent_waker: AtomicWaker,
 }
 
 struct SlotWaker {
@@ -92,16 +90,7 @@ impl Wake for SlotWaker {
         let word_idx = self.index / BITS;
         let bit = self.index % BITS;
         self.shared.ready_words[word_idx].fetch_or(1 << bit, Ordering::Relaxed);
-
-        if let Some(w) = self
-            .shared
-            .parent_waker
-            .lock()
-            .expect("parent waker mutex poisoned")
-            .as_ref()
-        {
-            w.wake_by_ref();
-        }
+        self.shared.parent_waker.wake();
     }
 }
 
@@ -123,7 +112,7 @@ impl<F> LocalFuturesUnorderedBounded<F> {
 
         let shared = Arc::new(SharedState {
             ready_words,
-            parent_waker: Mutex::new(None),
+            parent_waker: AtomicWaker::new(),
         });
 
         let slots: Vec<Slot<F>> = (0..cap)
@@ -229,15 +218,7 @@ impl<F> LocalFuturesUnorderedBounded<F> {
         self.shared.ready_words[word_idx].fetch_or(1 << bit, Ordering::Relaxed);
 
         // Wake parent task if it is currently pending.
-        if let Some(w) = self
-            .shared
-            .parent_waker
-            .lock()
-            .expect("parent waker mutex poisoned")
-            .as_ref()
-        {
-            w.wake_by_ref();
-        }
+        self.shared.parent_waker.wake();
 
         Ok(())
     }
@@ -292,16 +273,7 @@ impl<F: Future> LocalFuturesUnorderedBounded<F> {
         let slot_waker = proj.waker;
 
         // Register the parent waker so the slot waker can propagate wakes.
-        {
-            let mut guard = self
-                .shared
-                .parent_waker
-                .lock()
-                .expect("parent waker mutex poisoned");
-            if !guard.as_ref().is_some_and(|w| w.will_wake(cx.waker())) {
-                *guard = Some(cx.waker().clone());
-            }
-        }
+        self.shared.parent_waker.register(cx.waker());
 
         let mut sub_cx = Context::from_waker(slot_waker);
         match proj.state.project() {
@@ -342,16 +314,7 @@ impl<F: Future> Stream for LocalFuturesUnorderedBounded<F> {
         }
 
         // Update parent waker only if it changed.
-        {
-            let mut guard = this
-                .shared
-                .parent_waker
-                .lock()
-                .expect("parent waker mutex poisoned");
-            if !guard.as_ref().is_some_and(|w| w.will_wake(cx.waker())) {
-                *guard = Some(cx.waker().clone());
-            }
-        }
+        this.shared.parent_waker.register(cx.waker());
 
         let cap = this.cap;
         let num_words = this.shared.ready_words.len();

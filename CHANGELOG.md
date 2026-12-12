@@ -7,88 +7,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## `rivio-rayon` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+## `rivio-rayon` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-### Other
+### Documentation
 
 - Fix rivio-rayon module docs example
 
-- Fix issues observed when releasing initial version
+## `rivio-http` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-## `rivio-http` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+### Features
 
-### Added
+- Install single global crypto provider
 
-- install single global crypto provider
+### Documentation
 
-### Other
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-- Fix documentation, add docs build step to CI
+## `rivio-service` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix issues observed when releasing initial version
+### Documentation
 
-## `rivio-service` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-### Other
+## `rivio-ktls` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix documentation, add docs build step to CI
-
-- Fix issues observed when releasing initial version
-
-## `rivio-ktls` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
-
-### Added
+### Features
 
 - Gate against activating multiple crypto providers
 
-- install single global crypto provider
+- Install single global crypto provider
 
-### Other
+### Documentation
 
-- Fix documentation, add docs build step to CI
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-- Fix issues observed when releasing initial version
+## `rivio-dns` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-## `rivio-dns` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+### Documentation
 
-### Other
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-- Fix documentation, add docs build step to CI
+## `rivio-codec` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix issues observed when releasing initial version
+### Documentation
 
-## `rivio-codec` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-### Other
+## `rivio` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix issues observed when releasing initial version
+### Documentation
 
-## `rivio` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-### Other
+## `rivio-uring` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix documentation, add docs build step to CI
+### Documentation
 
-- Fix issues observed when releasing initial version
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)
 
-## `rivio-uring` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
+## `rivio-kernel-cfg` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-### Other
+## `rivio-macros` - [0.1.3](https://github.com/rakai93/rivio/releases/tag/v0.1.3) - 2026-12-12
 
-- Fix documentation, add docs build step to CI
+### Documentation
 
-- Fix issues observed when releasing initial version
-
-## `rivio-kernel-cfg` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
-
-### Other
-
-- Fix issues observed when releasing initial version
-
-## `rivio-macros` - [0.1.3](https://github.com/rakai93/rivio/compare/v0.1.2...v0.1.3) - 2026-12-12
-
-### Other
-
-- Fix documentation, add docs build step to CI
-
-- Fix issues observed when releasing initial version
+- Fix documentation, add docs build step to CI [#13]("https://github.com/rakai93/rivio/pull)

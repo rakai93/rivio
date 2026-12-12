@@ -38,10 +38,6 @@ pub(crate) struct Task<F: Future> {
     /// `ctx.bitmap.is_empty()` sentinel check in `context::set_ready` prevents
     /// dereferencing after the scheduler is dropped.
     active_bitmap: Cell<*const [Cell<usize>]>,
-    // Technically, the future could also be part of the inner object,
-    // but we keep it in a separate unsafe cell to clearly define when
-    // the inner part is borrowed and when the future is.
-    future: UnsafeCell<Option<F>>,
     inner: UnsafeCell<TaskInner<F>>,
     // Fields below may be accessed by other threads
     foreign_woken: AtomicBool,
@@ -51,8 +47,19 @@ pub(crate) struct Task<F: Future> {
 /// The inner part of a [`Task`] that may be modified by the owner thread.
 struct TaskInner<F: Future> {
     state: TaskStateFlags,
-    output: Option<F::Output>,
+    future_or_output: FutureOrOutput<F>,
     join_waker: Option<Waker>,
+}
+
+/// Union either holding a future or its output.
+union FutureOrOutput<F: Future> {
+    /// This variant is active and initialized (not dropped yet) *unless*
+    /// [`TaskStateFlags::COMPLETED`] is set.
+    future: ManuallyDrop<F>,
+    /// This variant is active if [`TaskStateFlags::COMPLETED`] is set.
+    /// The value is only initialized (not dropped yet) as long as
+    /// [`TaskStateFlags::OUTPUT_TAKEN`] is *not* set.
+    output: ManuallyDrop<F::Output>,
 }
 
 bitflags! {
@@ -60,13 +67,15 @@ bitflags! {
     #[derive(Debug, Clone, Copy)]
     pub struct TaskStateFlags: u8 {
         /// The task is completed, the future must not be polled again.
-        const COMPLETED = 2;
+        const COMPLETED = 1;
         /// The [`TaskHandle`] has been dropped, this means the future's result
         /// can be dropped immediately on completion.
-        const HANDLE_DROPPED = 4;
+        const HANDLE_DROPPED = 2;
         /// The task has been cancelled and should be dropped without polling
         /// on the next executor cycle.
-        const CANCELLED = 8;
+        const CANCELLED = 4;
+        /// The task's output has been taken.
+        const OUTPUT_TAKEN = 8;
     }
 }
 
@@ -158,8 +167,11 @@ pub(crate) trait TaskHandleView<O> {
     /// Sets the task's current state.
     fn set_state(&self, flags: TaskStateFlags);
 
-    /// Borrows the task's output slot mutably.
-    fn output_mut(&self) -> &mut Option<O>;
+    /// Takes the task's output, if available.
+    ///
+    /// A [`None`] result could mean that the future is not done yet
+    /// or that the output was already taken.
+    fn take_output(&self) -> Option<O>;
 
     /// Borrows the task's join waker slot mutably.
     fn join_waker_mut(&self) -> &mut Option<Waker>;
@@ -182,10 +194,11 @@ impl<F: Future> Task<F> {
             session_key,
             slab_key: Cell::new(SlabKey::DANGLING),
             active_bitmap: Cell::new(std::ptr::slice_from_raw_parts(std::ptr::null(), 0)),
-            future: UnsafeCell::new(Some(future)),
             inner: UnsafeCell::new(TaskInner {
                 state: TaskStateFlags::empty(),
-                output: None,
+                future_or_output: FutureOrOutput {
+                    future: ManuallyDrop::new(future),
+                },
                 join_waker: None,
             }),
             foreign_woken: AtomicBool::new(false),
@@ -273,50 +286,71 @@ impl<F: Future> Task<F> {
 
     /// Handles the case where state flags are already set (COMPLETED or CANCELLED).
     /// Separated from the main poll path to keep the hot loop's instruction footprint small.
+    ///
+    /// If `true` is returned, [`Poll::Ready`] should be returned - otherwise the normal
+    /// [`TaskRefView::poll`] procedure should continue.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that the caller thread is the task owner.
     #[cold]
     #[inline(never)]
-    fn poll_state_set(&self, inner: &mut TaskInner<F>) -> Poll<()> {
+    unsafe fn poll_ready_completed_or_cancelled(&self, inner: &mut TaskInner<F>) -> bool {
         if inner.state.contains(TaskStateFlags::COMPLETED) {
-            return Poll::Ready(());
+            return true;
         }
         if inner.state.contains(TaskStateFlags::CANCELLED) {
             tracing::trace!(task = ?std::ptr::from_ref(self).cast::<()>(), "Task cancelled");
-            inner.state.insert(TaskStateFlags::COMPLETED);
-            // SAFETY: We are on the correct thread (checked by caller)
-            let future_slot = unsafe { &mut *self.future.get() };
-            *future_slot = None;
-            return Poll::Ready(());
+            inner
+                .state
+                .insert(TaskStateFlags::COMPLETED | TaskStateFlags::OUTPUT_TAKEN);
+            // SAFETY:
+            // * We are on the correct thread (checked by caller) to access inner
+            // * State is `CANCELLED`, but was not `COMPLETED` yet (checked above),
+            //   so the `future` variant is active and not dropped yet
+            // * Inserting `COMPLETED` and `OUTPUT_TAKEN` above prevents future calls
+            //   from dropping the future object again or assuming there's an output
+            unsafe {
+                // TODO: Use Cell::as_mut_unchecked once MSRV >= 1.100.0
+                let inner = &mut *self.inner.get();
+                let future = &mut inner.future_or_output.future;
+                ManuallyDrop::drop(future);
+            }
+            return true;
         }
-        // HANDLE_DROPPED without CANCELLED/COMPLETED: the join handle was dropped
-        // but the task must still be polled to completion so its future is properly
-        // driven and dropped. Construct a waker inline (same as the hot path) and poll.
-        let raw_waker = RawWaker::new(std::ptr::from_ref(self).cast(), &Self::RAW_WAKER_VTABLE);
-        // SAFETY: `raw_waker` satisfies the RawWaker contract: `self` resides in an
-        // Arc allocation valid for this function's duration, and `ManuallyDrop`
-        // prevents dropping a refcount that was never incremented. See the equivalent
-        // safety argument in `TaskRefView::poll`.
-        let waker = ManuallyDrop::new(unsafe { Waker::from_raw(raw_waker) });
-        let mut cx = Context::from_waker(&waker);
-        // SAFETY: We are on the correct thread
-        let future_slot = unsafe { &mut *self.future.get() };
-        // SAFETY: The future is never moved; pin invariant maintained by UnsafeCell
-        let future = unsafe {
-            Pin::new_unchecked(future_slot.as_mut().expect("Task polled after completion"))
-        };
-        match future.poll(&mut cx) {
-            Poll::Ready(output) => self.handle_completion(output),
-            Poll::Pending => Poll::Pending,
-        }
+        false
     }
 
     /// Processes a completed future: stores output, wakes join waker, marks COMPLETED.
     /// Separated from the main poll path to reduce icache pressure in the hot loop.
+    ///
+    /// # Safety
+    ///
+    /// * The caller must ensure that the caller thread is the task owner.
+    /// * The task's state must not be `COMPLETED` yet
     #[inline(never)]
-    fn handle_completion(&self, output: F::Output) -> Poll<()> {
+    unsafe fn handle_completion(&self, output: F::Output) {
         // SAFETY: `dyn TaskRefView` is only used by `TaskRef` which is `!Send`, so this thread must be the owner
         let inner = unsafe { self.inner_mut_unchecked() };
-        if !inner.state.contains(TaskStateFlags::HANDLE_DROPPED) {
-            inner.output = Some(output);
+
+        // SAFETY: Caller guarantees that the state is not `COMPLETED` yet,
+        // so the `future` variant is active and initialized. By inserting the `COMPLETED`
+        // state immediately we signal that the future is dropped.
+        unsafe {
+            let future = &mut inner.future_or_output.future;
+            ManuallyDrop::drop(future);
+        }
+        inner.state.insert(TaskStateFlags::COMPLETED);
+
+        if inner.state.contains(TaskStateFlags::HANDLE_DROPPED) {
+            // State is `COMPLETED` but we don't store the output, so insert
+            // `OUTPUT_TAKEN` to signal that the `output` variant is uninitialized
+            inner.state.insert(TaskStateFlags::OUTPUT_TAKEN);
+            drop(output);
+        } else {
+            // State is `COMPLETED` but not `OUTPUT_TAKEN`, so it is safe to
+            // activate and initialize the `output` variant.
+            inner.future_or_output.output = ManuallyDrop::new(output);
 
             if let Some(join_waker) = inner.join_waker.take() {
                 tracing::trace!(
@@ -327,13 +361,6 @@ impl<F: Future> Task<F> {
                 join_waker.wake();
             }
         }
-        inner.state.insert(TaskStateFlags::COMPLETED);
-
-        // SAFETY: We are on the correct thread
-        let future_slot = unsafe { &mut *self.future.get() };
-        *future_slot = None;
-
-        Poll::Ready(())
     }
 }
 
@@ -347,8 +374,9 @@ impl<F: Future> TaskRefView for Task<F> {
         // SAFETY: `dyn TaskRefView` is only used by `TaskRef` which is `!Send`, so this thread must be the owner
         let inner = unsafe { self.inner_mut_unchecked() };
 
-        if inner.state.bits() != 0 {
-            return self.poll_state_set(inner);
+        // SAFETY: `dyn TaskRefView` is only used by `TaskRef` which is `!Send`, so this thread must be the owner
+        if inner.state.bits() != 0 && unsafe { self.poll_ready_completed_or_cancelled(inner) } {
+            return Poll::Ready(());
         }
 
         // SAFETY: Create a waker that borrows the allocation pointer of `self` without
@@ -375,13 +403,29 @@ impl<F: Future> TaskRefView for Task<F> {
             "Polling task"
         );
 
-        // SAFETY: We are on the correct thread
-        let future_slot = unsafe { &mut *self.future.get() };
-        // SAFETY: The future is never moved. The slot is Some because the task
-        // has not completed (state bits are 0 — checked above).
-        let future = unsafe { Pin::new_unchecked(future_slot.as_mut().unwrap_unchecked()) };
+        // SAFETY:
+        // * We are on the correct thread (checked by caller) to access inner
+        // * State is not `COMPLETED` yet (checked above),
+        //   so the `future` variant is active and not dropped yet
+        // * The caller guarantees `self` resides in an Arc allocation, so the
+        //   future is never moved and can be pinned safely
+        let future = unsafe {
+            // TODO: Use Cell::as_mut_unchecked once MSRV >= 1.100.0
+            let inner = &mut *self.inner.get();
+            let future = &mut inner.future_or_output.future;
+            Pin::new_unchecked(&mut **future)
+        };
         match future.poll(&mut cx) {
-            Poll::Ready(output) => self.handle_completion(output),
+            Poll::Ready(output) => {
+                // SAFETY:
+                // * `dyn TaskRefView` is only used by `TaskRef` which is `!Send`, so this thread
+                //   must be the owner
+                // * state is not `COMPLETED` yet, otherwise we wouldn't be here
+                unsafe {
+                    self.handle_completion(output);
+                }
+                Poll::Ready(())
+            }
             Poll::Pending => Poll::Pending,
         }
     }
@@ -420,10 +464,24 @@ impl<F: Future> TaskHandleView<F::Output> for Task<F> {
         inner.state = flags;
     }
 
-    fn output_mut(&self) -> &mut Option<F::Output> {
+    fn take_output(&self) -> Option<F::Output> {
         // SAFETY: `dyn TaskOutputAccess` is only used by `TaskHandle` which is `!Send`, so this thread must be the owner
         let inner = unsafe { self.inner_mut_unchecked() };
-        &mut inner.output
+        if inner.state.contains(TaskStateFlags::COMPLETED)
+            && !inner.state.contains(TaskStateFlags::OUTPUT_TAKEN)
+        {
+            // SAFETY: We just checked that state is `COMPLETED` but not `OUTPUT_TAKEN`,
+            // so the `output` variant is active and initialized. By inserting `OUTPUT_TAKEN`
+            // immediately, we prevent future access to the value.
+            let output = unsafe {
+                let output_slot = &mut inner.future_or_output.output;
+                ManuallyDrop::take(output_slot)
+            };
+            inner.state.insert(TaskStateFlags::OUTPUT_TAKEN);
+            Some(output)
+        } else {
+            None
+        }
     }
 
     fn join_waker_mut(&self) -> &mut Option<Waker> {
@@ -488,7 +546,7 @@ impl<O> TaskHandle<'_, O> {
             self.task.state().contains(TaskStateFlags::COMPLETED),
             "task not yet completed"
         );
-        self.task.output_mut().take().expect("output already taken")
+        self.task.take_output().expect("output already taken")
     }
 }
 
@@ -500,8 +558,7 @@ impl<O> Future for TaskHandle<'_, O> {
         if self.task.state().contains(TaskStateFlags::COMPLETED) {
             let output = self
                 .task
-                .output_mut()
-                .take()
+                .take_output()
                 .expect("`TaskHandle` polled after completion");
             Poll::Ready(output)
         } else {
@@ -521,7 +578,8 @@ impl<O> Future for TaskHandle<'_, O> {
 
 impl<O> FusedFuture for TaskHandle<'_, O> {
     fn is_terminated(&self) -> bool {
-        self.task.state().contains(TaskStateFlags::COMPLETED) && self.task.output_mut().is_none()
+        self.task.state().contains(TaskStateFlags::COMPLETED)
+            && self.task.state().contains(TaskStateFlags::OUTPUT_TAKEN)
     }
 }
 
@@ -542,11 +600,10 @@ impl<O> Drop for TaskHandle<'_, O> {
     fn drop(&mut self) {
         // If the task already completed, its output may be stored in TaskInner.
         // Clear it now to ensure it is dropped on the owner thread, since
-        // F::Output may be !Send and a foreign waker could otherwise be the
+        // `F::Output` may be `!Send` and a foreign waker could otherwise be the
         // last Arc reference triggering a drop on the wrong thread.
-        if self.task.state().contains(TaskStateFlags::COMPLETED) {
-            let _ = self.task.output_mut().take();
-        }
+        drop(self.task.take_output());
+
         self.task.set_state(
             self.task.state() | TaskStateFlags::HANDLE_DROPPED | TaskStateFlags::CANCELLED,
         );
@@ -557,9 +614,11 @@ impl<O> Drop for TaskHandle<'_, O> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::pin::Pin;
-    use std::sync::{Arc, Mutex};
-    use std::task::{Context, Wake, Waker};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::task::{Context, Poll, Wake, Waker};
 
     use futures_util::future::FusedFuture;
     use futures_util::{FutureExt, task::noop_waker_ref};
@@ -576,23 +635,19 @@ mod tests {
         (executor, guard)
     }
 
-    fn make_scheduler_with_task<F: Future + 'static>(
-        guard: &context::ContextGuard,
+    fn make_scheduler_with_task<'a, F: Future + 'a>(
+        guard: &'a context::ContextGuard,
         future: F,
-    ) -> (TaskScheduler, super::TaskHandle<'static, F::Output>) {
+    ) -> (TaskScheduler, super::TaskHandle<'a, F::Output>) {
         let (task_ref, handle) =
             Task::new_pair(future, NotifierHandle::default(), guard.session_key());
         let task_ref =
             // SAFETY: The task outlives the scheduler within this test function.
-            unsafe { std::mem::transmute::<super::TaskRef<'_>, super::TaskRef<'static>>(task_ref) };
+            unsafe { std::mem::transmute::<super::TaskRef<'a>, super::TaskRef<'static>>(task_ref) };
         let mut scheduler = TaskScheduler::new(budget::DEFAULT_PREEMPTION_BUDGET);
         scheduler.insert(task_ref.into_arc(), None);
         context::update_bitmap(scheduler.bitmap());
         (scheduler, handle)
-    }
-
-    fn poll_scheduler(scheduler: &mut TaskScheduler) {
-        scheduler.poll();
     }
 
     /// Clears all readiness bits in the scheduler's bitmap.
@@ -610,11 +665,59 @@ mod tests {
         scheduler.bitmap()[word_idx].set(word | (1 << bit));
     }
 
+    #[derive(Clone)]
+    struct TrackWake(Arc<AtomicUsize>);
+
+    impl Wake for TrackWake {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    struct TrackPoll<'a>(&'a Cell<bool>);
+
+    impl Future for TrackPoll<'_> {
+        type Output = ();
+
+        fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Self::Output> {
+            self.0.set(true);
+            Poll::Ready(())
+        }
+    }
+
+    #[derive(Clone)]
+    struct DropGuard<'a>(&'a Cell<bool>);
+
+    impl Drop for DropGuard<'_> {
+        fn drop(&mut self) {
+            assert!(!self.0.get(), "`DropGuard` dropped more than once");
+            self.0.set(true);
+        }
+    }
+
+    #[derive(Clone)]
+    struct DropGuardFuture<'a>(&'a Cell<bool>);
+
+    impl Future for DropGuardFuture<'_> {
+        type Output = ();
+
+        fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Self::Output> {
+            Poll::Ready(())
+        }
+    }
+
+    impl Drop for DropGuardFuture<'_> {
+        fn drop(&mut self) {
+            assert!(!self.0.get(), "`DropGuard` dropped more than once");
+            self.0.set(true);
+        }
+    }
+
     #[test_log::test]
     fn test_poll_completes_task() {
         let (_ex, guard) = enter_test_context();
         let (mut scheduler, _handle) = make_scheduler_with_task(&guard, async {});
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         assert!(
             scheduler.foreground_empty(),
             "empty future should complete on first poll"
@@ -625,8 +728,8 @@ mod tests {
     fn test_poll_after_completion() {
         let (_ex, guard) = enter_test_context();
         let (mut scheduler, _handle) = make_scheduler_with_task(&guard, async {});
-        poll_scheduler(&mut scheduler);
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
+        scheduler.poll();
         assert!(scheduler.is_empty(), "completed task should be removed");
     }
 
@@ -634,7 +737,7 @@ mod tests {
     fn test_take_output() {
         let (_ex, guard) = enter_test_context();
         let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, async { 42u32 });
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         assert_eq!(task_handle.take_output(), 42, "should return future output");
     }
 
@@ -649,37 +752,25 @@ mod tests {
 
     #[test_log::test]
     fn test_drop_handle_cancels_task() {
-        let ran = Arc::new(Mutex::new(false));
-        let ran_clone = ran.clone();
+        let ran = Cell::new(false);
         let (_ex, guard) = enter_test_context();
-        let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, async move {
-            *ran_clone.lock().unwrap() = true;
-        });
+        let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, TrackPoll(&ran));
         clear_bitmap(&scheduler);
 
         drop(task_handle);
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         assert!(scheduler.is_empty(), "cancelled task should be removed");
-        assert!(
-            !*ran.lock().unwrap(),
-            "future body should not execute after cancel"
-        );
+        assert!(!ran.get(), "future body should not execute after cancel");
     }
 
     #[test_log::test]
     fn test_detach_runs_to_completion() {
-        let ran = Arc::new(Mutex::new(false));
-        let ran_clone = ran.clone();
+        let ran = Cell::new(false);
         let (_ex, guard) = enter_test_context();
-        let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, async move {
-            *ran_clone.lock().unwrap() = true;
-        });
+        let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, TrackPoll(&ran));
         task_handle.detach();
-        poll_scheduler(&mut scheduler);
-        assert!(
-            *ran.lock().unwrap(),
-            "detached task should run to completion"
-        );
+        scheduler.poll();
+        assert!(ran.get(), "detached task should run to completion");
     }
 
     #[test_log::test]
@@ -700,7 +791,7 @@ mod tests {
         );
 
         set_bit(&scheduler, 0);
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         assert!(
             task_handle.poll_unpin(&mut cx).is_ready(),
             "should be ready after task completes"
@@ -719,13 +810,6 @@ mod tests {
         );
     }
 
-    struct TrackWake(Arc<Mutex<usize>>);
-    impl Wake for TrackWake {
-        fn wake(self: Arc<Self>) {
-            *self.0.lock().unwrap() += 1;
-        }
-    }
-
     #[test_log::test]
     fn test_task_handle_join_waker_replaced_when_different() {
         let (_ex, guard) = enter_test_context();
@@ -733,8 +817,8 @@ mod tests {
 
         clear_bitmap(&scheduler);
 
-        let count_a = Arc::new(Mutex::new(0usize));
-        let count_b = Arc::new(Mutex::new(0usize));
+        let count_a = Arc::new(AtomicUsize::new(0usize));
+        let count_b = Arc::new(AtomicUsize::new(0usize));
         let waker_a = Waker::from(Arc::new(TrackWake(count_a.clone())));
         let waker_b = Waker::from(Arc::new(TrackWake(count_b.clone())));
 
@@ -751,15 +835,15 @@ mod tests {
         );
 
         set_bit(&scheduler, 0);
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
 
         assert_eq!(
-            *count_b.lock().unwrap(),
+            count_b.load(Ordering::Relaxed),
             1,
             "most recent waker (b) should be woken on completion"
         );
         assert_eq!(
-            *count_a.lock().unwrap(),
+            count_a.load(Ordering::Relaxed),
             0,
             "replaced waker (a) should not be woken"
         );
@@ -773,7 +857,7 @@ mod tests {
         clear_bitmap(&scheduler);
 
         task_handle.cancel();
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         assert!(scheduler.is_empty(), "cancelled task should be cleaned up");
     }
 
@@ -781,7 +865,7 @@ mod tests {
     fn test_cancel_already_completed_task() {
         let (_ex, guard) = enter_test_context();
         let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, async { 42u32 });
-        poll_scheduler(&mut scheduler);
+        scheduler.poll();
         task_handle.cancel();
     }
 
@@ -813,28 +897,119 @@ mod tests {
     }
 
     #[test_log::test]
-    fn test_drop_handle_after_completion_drops_output() {
-        let dropped = Arc::new(Mutex::new(false));
-        let dropped_clone = dropped.clone();
+    fn test_take_and_drop_output_after_completion() {
+        let future_dropped = Cell::new(false);
+        let output_dropped = Cell::new(false);
         let (_ex, guard) = enter_test_context();
-        let (mut scheduler, task_handle) = make_scheduler_with_task(&guard, async move {
-            struct DropGuard(Arc<Mutex<bool>>);
-            impl Drop for DropGuard {
-                fn drop(&mut self) {
-                    *self.0.lock().unwrap() = true;
-                }
-            }
-            DropGuard(dropped_clone)
-        });
-        poll_scheduler(&mut scheduler);
+        let (mut scheduler, task_handle) = make_scheduler_with_task(
+            &guard,
+            DropGuardFuture(&future_dropped).map(|()| DropGuard(&output_dropped)),
+        );
+        scheduler.poll();
         assert!(
-            !*dropped.lock().unwrap(),
+            future_dropped.get(),
+            "future should be dropped after completion"
+        );
+        assert!(
+            !output_dropped.get(),
+            "output should not be dropped while handle is alive"
+        );
+        let output = task_handle.take_output();
+        assert!(
+            !output_dropped.get(),
+            "output should be moved out of handle but not dropped"
+        );
+        drop(output);
+        assert!(output_dropped.get());
+    }
+
+    #[test_log::test]
+    fn test_drop_output_after_detached_completion() {
+        let future_dropped = Cell::new(false);
+        let output_dropped = Cell::new(false);
+        let (_ex, guard) = enter_test_context();
+        let (mut scheduler, task_handle) = make_scheduler_with_task(
+            &guard,
+            DropGuardFuture(&future_dropped).map(|()| DropGuard(&output_dropped)),
+        );
+        task_handle.detach();
+        scheduler.poll();
+        assert!(
+            future_dropped.get(),
+            "future should be dropped after completion"
+        );
+        assert!(
+            output_dropped.get(),
+            "output should be dropped after completion of detached future"
+        );
+    }
+
+    #[test_log::test]
+    fn test_drop_handle_before_poll() {
+        let future_dropped = Cell::new(false);
+        let (_ex, guard) = enter_test_context();
+        let (mut scheduler, task_handle) =
+            make_scheduler_with_task(&guard, DropGuardFuture(&future_dropped));
+        drop(task_handle);
+        assert!(
+            !future_dropped.get(),
+            "future should not be dropped while task is still alive"
+        );
+        scheduler.poll();
+        assert!(
+            future_dropped.get(),
+            "future should be dropped after next poll"
+        );
+    }
+
+    #[test_log::test]
+    fn test_drop_handle_after_completion() {
+        let future_dropped = Cell::new(false);
+        let output_dropped = Cell::new(false);
+        let (_ex, guard) = enter_test_context();
+        let (mut scheduler, task_handle) = make_scheduler_with_task(
+            &guard,
+            DropGuardFuture(&future_dropped).map(|()| DropGuard(&output_dropped)),
+        );
+        scheduler.poll();
+        assert!(
+            future_dropped.get(),
+            "future should be dropped after completion"
+        );
+        assert!(
+            !output_dropped.get(),
             "output should not be dropped while handle is alive"
         );
         drop(task_handle);
         assert!(
-            *dropped.lock().unwrap(),
+            output_dropped.get(),
             "output should be dropped when handle is dropped after completion"
+        );
+    }
+
+    #[test_log::test]
+    fn test_cancel_after_completion() {
+        let future_dropped = Cell::new(false);
+        let output_dropped = Cell::new(false);
+        let (_ex, guard) = enter_test_context();
+        let (mut scheduler, task_handle) = make_scheduler_with_task(
+            &guard,
+            DropGuardFuture(&future_dropped).map(|()| DropGuard(&output_dropped)),
+        );
+        scheduler.poll();
+        assert!(
+            future_dropped.get(),
+            "future should be dropped after completion"
+        );
+        assert!(
+            !output_dropped.get(),
+            "output should not be dropped while handle is alive"
+        );
+        task_handle.cancel();
+        scheduler.poll();
+        assert!(
+            output_dropped.get(),
+            "output should be dropped when cancelling handle"
         );
     }
 }

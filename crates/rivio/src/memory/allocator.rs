@@ -46,8 +46,13 @@ impl CompactLayout {
     ///
     /// Panics if the layout size exceeds `u32::MAX`.
     #[inline]
-    pub(super) fn new(layout: Layout) -> Self {
-        let size = u32::try_from(layout.size()).expect("layout size exceeds u32::MAX");
+    // TODO: Use u32::try_from(layout.size()) once it is available in const, remove allows below
+    #[allow(clippy::cast_possible_truncation, clippy::manual_assert)]
+    pub(super) const fn new(layout: Layout) -> Self {
+        let size = layout.size() as u32;
+        if size as usize != layout.size() {
+            panic!("layout size exceeds u32::MAX");
+        }
         // SAFETY: Layout alignment is always a power of two.
         let align = unsafe { PowerOfTwo::new_unchecked(layout.align()) };
         Self { size, align }
@@ -57,6 +62,12 @@ impl CompactLayout {
     #[inline]
     pub(super) fn size(self) -> usize {
         self.size as usize
+    }
+
+    /// Returns the alignment.
+    #[inline]
+    pub(super) fn align(self) -> PowerOfTwo {
+        self.align
     }
 
     /// Reconstructs the standard [`Layout`].

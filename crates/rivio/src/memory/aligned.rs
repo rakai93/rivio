@@ -23,6 +23,8 @@ use rivio_uring::memory::{
     PinnedRawSlice, SplittableRawSlice, StableRawSlice, boxed_slice::BorrowedRawSlice,
 };
 
+use crate::utils::PowerOfTwo;
+
 use super::allocator::CompactLayout;
 
 /// A heap allocation with a caller-specified alignment and size.
@@ -52,11 +54,12 @@ impl Aligned {
     ///
     /// The resulting `Aligned` has a length of zero and a dangling (but aligned)
     /// pointer. It can be used anywhere a zero-length I/O buffer is needed.
-    pub fn empty() -> Self {
+    pub const fn empty(align: PowerOfTwo) -> Self {
+        // SAFETY: ZST with a power-of-two alignment is valid
+        let layout = unsafe { Layout::from_size_align_unchecked(0, align.get()) };
         Self {
-            ptr: NonNull::dangling(),
-            // SAFETY: Layout for zero-size with alignment 1 is always valid.
-            layout: CompactLayout::new(unsafe { Layout::from_size_align_unchecked(0, 1) }),
+            ptr: layout.dangling_ptr().cast(),
+            layout: CompactLayout::new(layout),
         }
     }
 
@@ -134,7 +137,7 @@ impl SplittableRawSlice for Aligned {
 
     #[inline]
     fn empty_chunk(&self) -> Self::Chunk {
-        BorrowedRawSlice::EMPTY
+        BorrowedRawSlice::empty_with_align(self.layout.align().get())
     }
 }
 
@@ -159,6 +162,7 @@ mod tests {
     use rivio_uring::memory::{PinnedRawSlice, SplittableRawSlice, StableRawSlice};
 
     use crate::memory::aligned::Aligned;
+    use crate::utils::PowerOfTwo;
 
     #[test_log::test]
     fn test_alignment_and_size() {
@@ -254,7 +258,7 @@ mod tests {
 
     #[test_log::test]
     fn test_empty_has_zero_length() {
-        let aligned = Aligned::empty();
+        let aligned = Aligned::empty(PowerOfTwo::new(1).unwrap());
         assert_eq!(
             aligned.get_pinned_slice().len(),
             0,
@@ -263,8 +267,21 @@ mod tests {
     }
 
     #[test_log::test]
+    fn test_empty_has_correct_alignment() {
+        let aligned = Aligned::empty(PowerOfTwo::new(16).unwrap());
+        assert!(
+            aligned
+                .get_pinned_slice()
+                .as_ptr()
+                .addr()
+                .is_multiple_of(16),
+            "empty Aligned should still have proper alignment"
+        );
+    }
+
+    #[test_log::test]
     fn test_empty_get_pinned_slice_mut() {
-        let mut aligned = Aligned::empty();
+        let mut aligned = Aligned::empty(PowerOfTwo::new(1).unwrap());
         let slice = aligned.get_pinned_slice_mut();
         assert_eq!(
             slice.len(),
@@ -275,12 +292,16 @@ mod tests {
 
     #[test_log::test]
     fn test_empty_empty_chunk() {
-        let aligned = Aligned::empty();
+        let aligned = Aligned::empty(PowerOfTwo::new(16).unwrap());
         let chunk = aligned.empty_chunk();
         assert_eq!(
             chunk.get_pinned_slice().len(),
             0,
             "empty_chunk of empty Aligned should have zero length"
+        );
+        assert!(
+            chunk.get_pinned_slice().as_ptr().addr().is_multiple_of(16),
+            "empty_chunk of empty Aligned should have proper alignment"
         );
     }
 }

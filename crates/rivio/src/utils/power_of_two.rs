@@ -18,11 +18,14 @@ use std::num::{NonZeroU8, NonZeroUsize};
 pub struct PowerOfTwo(NonZeroU8);
 
 impl PowerOfTwo {
+    /// Represents the smallest power of two: 1.
+    pub const ONE: PowerOfTwo = PowerOfTwo(NonZeroU8::MIN);
+
     /// Creates a new power of two wrapper.
     ///
     /// This method only returns [`Some`] if `n` is positive and a power of two.
     #[inline]
-    pub fn new(n: usize) -> Option<Self> {
+    pub const fn new(n: usize) -> Option<Self> {
         if n.is_power_of_two() {
             // SAFETY: We just checked that n is a power of two.
             Some(unsafe { Self::new_unchecked(n) })
@@ -37,8 +40,8 @@ impl PowerOfTwo {
     ///
     /// The passed number must be positive and a power of two.
     #[inline]
-    pub unsafe fn new_unchecked(n: usize) -> Self {
-        debug_assert!(n.is_power_of_two(), "{n} is not a power of two");
+    pub const unsafe fn new_unchecked(n: usize) -> Self {
+        debug_assert!(n.is_power_of_two(), "not a power of two");
         // trailing_zeros() gives us the exponent (0 for n=1, 1 for n=2, etc.).
         // We store exponent + 1 so that the result fits in NonZeroU8.
         // The maximum exponent for usize is 63, so exponent + 1 = 64 fits in u8.
@@ -53,13 +56,13 @@ impl PowerOfTwo {
 
     /// Returns the represented power-of-two value.
     #[inline]
-    pub fn get(self) -> usize {
+    pub const fn get(self) -> usize {
         1usize << (self.0.get() - 1)
     }
 
     /// Returns the represented value as a [`NonZeroUsize`].
     #[inline]
-    pub fn as_non_zero(self) -> NonZeroUsize {
+    pub const fn as_non_zero(self) -> NonZeroUsize {
         // SAFETY: 1 << n is always non-zero for any n in [0, 63].
         unsafe { NonZeroUsize::new_unchecked(self.get()) }
     }

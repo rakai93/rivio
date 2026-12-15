@@ -147,8 +147,9 @@ impl IoMemory {
         }
 
         if len == 0 {
+            let align = requirements.alignment.unwrap_or(PowerOfTwo::ONE);
             return IoMemory {
-                kind: IoMemoryKind::Fallback(Aligned::empty()),
+                kind: IoMemoryKind::Fallback(Aligned::empty(align)),
                 requirements,
             };
         }

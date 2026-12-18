@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::ptr::NonNull;
 
 use bytes::{Buf, BufMut, buf::UninitSlice};
+use rivio_uring::memory::provided_buffer::Group;
 use rivio_uring::{
     memory::{
         PinnedRawSlice, SplittableRawSlice, StableRawSlice,
@@ -70,18 +71,17 @@ impl IoRequirements {
 
 /// A contiguous memory region suitable for use with `io_uring` operations.
 ///
-/// When the executor is configured with a non-zero `io_memory` value, `IoMemory` allocates
+/// When the executor is configured with a non-zero `io_memory` value, [`IoMemory`] allocates
 /// from the pre-registered memory pool, enabling kernel-side buffer reuse without per-operation
 /// mapping overhead. When no registered pool is available (e.g., outside an executor or when
 /// the pool is exhausted), allocation transparently falls back to the system heap.
 ///
-/// `IoMemory` implements [`rivio_uring::memory::StableRawSlice`] and
-/// [`rivio_uring::memory::SplittableRawSlice`], so it can be used directly with `io_uring`
-/// operations via the `rivio-uring` abstraction layer.
+/// [`IoMemory`] implements [`StableRawSlice`] and [`SplittableRawSlice`],
+/// so it can be used directly with `io_uring` operations via the `rivio-uring` abstraction layer.
 ///
-/// Callers should typically use [`IoBuffer`] rather than `IoMemory` directly. `IoBuffer`
-/// wraps an `IoMemory` in a [`rivio_uring::memory::cursor::Cursor`] and implements the
-/// [`bytes::Buf`] and [`bytes::BufMut`] traits, making it easier to work with in I/O pipelines.
+/// Callers should typically use [`IoBuffer`] rather than [`IoMemory`] directly. [`IoBuffer`]
+/// wraps an [`IoMemory`] implements the [`Buf`] and [`BufMut`] traits, acting as a cursor
+/// around the memory slice.
 #[derive(Debug)]
 pub struct IoMemory {
     kind: IoMemoryKind,
@@ -227,20 +227,16 @@ impl ProvidedBufferSource for IoMemory {
     fn chunk_into_buffer(&mut self, chunk: ProvidedChunk<Self>) -> Self::Buffer {
         let allocated_len = u32::try_from(chunk.get_ref().get_pinned_slice().len())
             .expect("chunk exceeds u32::MAX");
-        let ptr = if allocated_len > 0 {
-            // SAFETY: non-zero len guarantees valid pointer
-            unsafe {
-                NonNull::new_unchecked(
-                    chunk
-                        .get_ref()
-                        .get_pinned_slice()
-                        .as_ptr()
-                        .cast::<u8>()
-                        .cast_mut(),
-                )
-            }
-        } else {
-            NonNull::dangling()
+        // SAFETY: non-zero len guarantees valid pointer
+        let ptr = unsafe {
+            NonNull::new_unchecked(
+                chunk
+                    .get_ref()
+                    .get_pinned_slice()
+                    .as_ptr()
+                    .cast::<u8>()
+                    .cast_mut(),
+            )
         };
         let group = chunk.group();
         let raw_owner = group.raw_owner();
@@ -271,9 +267,9 @@ impl Registered for IoMemory {
 
 /// A sub-region of an [`IoMemory`] allocation obtained via [`SplittableRawSlice::chunk`].
 ///
-/// Like `IoMemory`, a chunk is either backed by pre-registered memory (`Registered` variant)
+/// Like [`IoMemory`], a chunk is either backed by pre-registered memory (`Registered` variant)
 /// or by a plain heap allocation (`Fallback` variant). The variant matches the source
-/// `IoMemory` it was derived from.
+/// [`IoMemory`] it was derived from.
 ///
 /// Chunks are primarily used internally by the `io_uring` operation layer and by the provided
 /// buffer group machinery. Callers generally interact with [`IoBuffer`] instead.
@@ -353,12 +349,14 @@ impl Registered for IoMemoryChunk {
 
 /// A buffer suited for use with `io_uring` read, write, send, and recv operations.
 ///
-/// `IoBuffer` is a compact (32-byte) handle that wraps a stable memory region with
-/// position-tracking cursor semantics. It exposes the standard [`bytes::Buf`] and
-/// [`bytes::BufMut`] traits and implements [`IntoReadKind`], [`IntoWriteKind`],
+/// [`IoBuffer`] is a compact (32-byte) handle that wraps a stable memory region with
+/// position-tracking cursor semantics. It exposes the standard [`Buf`] and
+/// [`BufMut`] traits and implements [`IntoReadKind`], [`IntoWriteKind`],
 /// [`IntoRecvKind`], and [`IntoSendKind`], so it can be passed directly to file and
-/// socket I/O methods such as [`crate::io::AsyncRead::read`] and
-/// [`crate::net::socket::SocketMethods::send`].
+/// socket I/O methods such as [`AsyncRead::read`](crate::io::AsyncRead::read) and
+/// [`SocketMethods::send`](crate::net::socket::SocketMethods::send).
+///
+/// Due to Rust's niche optimization, [`Option<IoBuffer>`] and [`IoBuffer`] have the same size.
 ///
 /// # Buffer size limit
 ///
@@ -379,10 +377,10 @@ impl Registered for IoMemoryChunk {
 ///
 /// # Cloning
 ///
-/// A cloned `IoBuffer` does *not* have the same allocation size and semantics as the
+/// A cloned [`IoBuffer`] does *not* have the same allocation size and semantics as the
 /// original — it allocates a fresh buffer sized to the currently readable content and
-/// copies that content into it. The clone is always a heap or registered allocation from
-/// the current executor's I/O memory pool.
+/// copies that content into it. The clone may or may not use registered memory regardless
+/// of the original buffer's allocation.
 ///
 /// # Safety invariants
 ///
@@ -392,19 +390,15 @@ impl Registered for IoMemoryChunk {
 ///    (readable for `initialized` bytes) even though `allocated_len == 0`.
 /// 2. `pos <= initialized <= effective_capacity() <= allocated_len` (all `u32`).
 ///    **Static** buffers relax this: `allocated_len == 0` but `initialized` holds the
-///    slice length. This is safe because Static buffers are read-only (zero capacity)
-///    and `allocated_len == 0` causes `IoBufferView` to skip refcount operations.
-/// 3. Ownership lifecycle (exactly-once Rc reconstruction):
-///    - **Heap**: `owner` is an odd sentinel encoding alignment metadata. No Rc involved.
-///      Deallocation uses `std::alloc::dealloc` with the encoded layout in `Drop`.
-///    - **Pool**: `owner` holds one strong Rc reference (from `Rc::into_raw` in
-///      `from_io_memory`). `Drop` calls `into_allocator_rc()` **exactly once** to
-///      reconstruct and release it. Calling twice is UB (double-free).
-///    - **Provided**: `owner` holds one strong Rc reference (from `Group::raw_owner`
-///      in `chunk_into_buffer`). `Drop` calls `into_group()` **exactly once** to
-///      reconstruct and release it. Calling twice is UB (double-free).
-///    - **Static**: `owner` is `OwnerPtr::STATIC` (sentinel `usize::MAX`). No Rc, no
-///      deallocation. `Drop` is a no-op.
+///    slice length. This is safe because static buffers are read-only (zero capacity).
+/// 3. Ownership lifecycle:
+///    - **Heap**: `owner` is an odd sentinel encoding alignment metadata.
+///      [`Drop::drop`] deallocates the memory as usual.
+///    - **Pool**: `owner` holds one strong [`Rc`](std::rc::Rc) reference
+///      to the allocator's internal shared object.
+///    - **Provided**: `owner` holds one strong [`Rc`](std::rc::Rc) reference
+///      to the provided buffer [`Group`](rivio_uring::memory::provided_buffer::Group).
+///    - **Static**: `owner` is a sentinel ([`usize::MAX`]), [`Drop::drop`] is a no-op.
 #[repr(C)]
 pub struct IoBuffer {
     /// Raw data pointer. Stable for the buffer's lifetime. Never null.
@@ -1207,10 +1201,7 @@ impl Registered for IoBuffer {
             MemorySource::Provided => {
                 if self.owner.is_registered() {
                     // SAFETY: owner variant is Provided, Rc is live.
-                    let group = unsafe { self.owner.borrow_group() };
-                    let idx = group.registered_index();
-                    drop(group);
-                    idx
+                    unsafe { self.owner.with_group(Group::registered_index) }
                 } else {
                     None
                 }

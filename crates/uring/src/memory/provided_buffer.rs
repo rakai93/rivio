@@ -438,6 +438,10 @@ impl<S: ProvidedBufferSource> Group<S> {
     /// Reconstructs a `Group` from a raw owner pointer previously obtained via
     /// [`raw_owner`](Self::raw_owner).
     ///
+    /// Callers can wrap the returned group into [`ManuallyDrop`](std::mem::ManuallyDrop)
+    /// to obtain a temporary borrow without incrementing or decrementing the inner reference
+    /// counts. This is useful to temporary access.
+    ///
     /// # Safety
     ///
     /// - `ptr` must have been obtained from `raw_owner` on a `Group<S>`.

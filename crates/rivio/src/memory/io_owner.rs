@@ -6,7 +6,7 @@
 //!
 //! # Encoding
 //!
-//! The raw `usize` representation has three domains, distinguished by parity and
+//! The raw [`usize`] representation has three domains, distinguished by parity and
 //! special sentinel values:
 //!
 //! ```text
@@ -15,8 +15,8 @@
 //! │                                                                        │
 //! │   0x0000_0000_0000_0000      → Heap, default alignment (most common)   │
 //! │   (min_wr << 6 | align << 1) | 1                                       │
-//! │                              → Heap, DIO alignment/min-write-size       │
-//! │                                (always odd, values 1..=1981)            │
+//! │                              → Heap, DIO alignment/min-write-size      │
+//! │                                (always odd, values 1..=1981)           │
 //! │   0xFFFF_FFFF_FFFF_FFFF      → Static (&'static [u8], no dealloc)      │
 //! │                                                                        │
 //! │   All sentinels are either 0 or odd — impossible for aligned pointers. │
@@ -53,10 +53,10 @@
 //! (bit 0 = 1) can therefore never be confused with a real pointer. We exploit
 //! this to encode Heap alignment without consuming a pointer slot.
 
-use std::cell::Cell;
 use std::fmt;
 use std::ptr::NonNull;
 use std::rc::Rc;
+use std::{cell::Cell, mem::ManuallyDrop};
 
 use rivio_uring::memory::{provided_buffer::Group, registered_slice::RegisteredSlice};
 use static_assertions::const_assert;
@@ -73,6 +73,7 @@ struct Align8;
 
 // Compile-time proof: the Allocator inner type has sufficient alignment.
 const_assert!(std::mem::align_of::<allocator::Inner<RegisteredSlice<Aligned>>>() >= 8);
+const_assert!(std::mem::align_of::<Group<IoMemory>>() >= 8);
 
 /// Tag bit 1: buffer comes from a provided-buffer group.
 const TAG_PROVIDED: usize = 0b010;
@@ -94,23 +95,24 @@ pub(crate) enum MemorySource {
     Static,
 }
 
-/// `IoBuffer` ownership pointer — encodes memory source + registration in one `usize`.
+/// [`IoBuffer`](super::io::IoBuffer) ownership pointer — encodes memory source + registration
+/// in one [`usize`].
 ///
 /// Wraps a [`TaggedPtr<Align8>`] for the owned (Pool/Provided) cases and uses a raw
 /// odd-sentinel encoding for Heap. See module-level docs for the full scheme.
 ///
 /// # Drop semantics
 ///
-/// `OwnerPtr` itself does **not** run any destructor and is `Copy`. The owning
-/// `IoBuffer` **must** call the appropriate reconstruction method **exactly once**
-/// to pair with the `Rc::into_raw` or `Group::raw_owner` call that created this
-/// `OwnerPtr`:
+/// [`OwnerPtr`] itself does **not** run any destructor and is [`Copy`]. The owning
+/// [`IoBuffer`](super::io::IoBuffer) **must** call the appropriate reconstruction method
+/// **exactly once** to pair with the [`Rc::into_raw`] or [`Group::raw_owner`] call that created this
+/// [`OwnerPtr`]:
 ///
-/// - **Heap**: No reconstruction needed (odd sentinel, no Rc involved).
-/// - **Pool**: Call [`into_allocator_rc()`](Self::into_allocator_rc) once in `Drop`.
-/// - **Provided**: Call [`into_group()`](Self::into_group) once in `Drop`.
+/// - **Heap**: No reconstruction needed (odd sentinel, no [`Rc`] involved).
+/// - **Pool**: Call [`into_allocator_rc()`](Self::into_allocator_rc) once in [`Drop::drop`].
+/// - **Provided**: Call [`into_group()`](Self::into_group) once in [`Drop::drop`].
 ///
-/// Calling a reconstruction method twice is UB (double-free of an Rc).
+/// Calling a reconstruction method twice is UB (double-free).
 /// Calling on the wrong variant is UB (type confusion).
 ///
 /// # Sentinel safety
@@ -160,7 +162,7 @@ impl OwnerPtr {
 
     /// Static slice — no allocation, no refcount, no deallocation.
     ///
-    /// Uses `usize::MAX` as an odd sentinel that cannot collide with valid
+    /// Uses [`usize::MAX`] as an odd sentinel that cannot collide with valid
     /// heap alignment encodings (max valid sentinel = 1981).
     pub(crate) const STATIC: Self = Self {
         // SAFETY: Raw sentinel value (odd), not a real pointer.
@@ -194,17 +196,17 @@ impl OwnerPtr {
     ///
     /// # Safety
     ///
-    /// - `raw` must be the result of `Rc::into_raw` on an
-    ///   `Rc<allocator::Inner<RegisteredSlice<Aligned>>>`.
-    /// - One strong reference is transferred to this `OwnerPtr`.
+    /// - `raw` must be the result of [`Rc::into_raw`] on an
+    ///   [`Rc<allocator::Inner<RegisteredSlice<Aligned>>>`].
+    /// - One strong reference is transferred to this [`OwnerPtr`].
     /// - The pointer must be non-null and 8-byte aligned.
     #[inline]
     pub(crate) unsafe fn pool(raw: *const ()) -> Self {
         debug_assert!(!raw.is_null(), "pool owner must not be null");
-        // Tag = 0b000: no PROVIDED bit, no explicit REGISTERED bit needed (Pool is always registered).
         Self {
-            // SAFETY: Caller guarantees pointer is aligned and non-null. Tag = 0.
-            inner: unsafe { TaggedPtr::new(raw, 0) },
+            // SAFETY: Caller guarantees pointer is aligned and non-null.
+            // Tag = 2, pool is always registered.
+            inner: unsafe { TaggedPtr::new(raw, TAG_REGISTERED) },
         }
     }
 
@@ -215,8 +217,8 @@ impl OwnerPtr {
     ///
     /// # Safety
     ///
-    /// - `raw` must be the result of `Group::raw_owner()`.
-    /// - One strong reference is transferred to this `OwnerPtr`.
+    /// - `raw` must be the result of [`Group::raw_owner`].
+    /// - One strong reference is transferred to this [`OwnerPtr`].
     /// - The pointer must be non-null and 8-byte aligned.
     #[inline]
     pub(crate) unsafe fn provided(raw: *const (), is_registered: bool) -> Self {
@@ -244,16 +246,15 @@ impl OwnerPtr {
     }
 
     /// Returns whether this buffer's memory is kernel-registered for fixed-buffer I/O.
-    ///
-    /// - Heap: always `false`.
-    /// - Pool: always `true`.
-    /// - Provided: depends on whether the group's backing memory is registered.
     #[inline]
     pub(crate) fn is_registered(self) -> bool {
-        match self.source() {
-            MemorySource::Heap | MemorySource::Static => false,
-            MemorySource::Pool => true,
-            MemorySource::Provided => self.inner.tag() & TAG_REGISTERED != 0,
+        let bits = self.inner.as_usize();
+        if bits == 0 || bits & 1 != 0 || bits == usize::MAX {
+            // Static or Heap is never registered
+            false
+        } else {
+            // In other cases, the registered tag may be set
+            self.inner.tag() & TAG_REGISTERED != 0
         }
     }
 
@@ -285,13 +286,12 @@ impl OwnerPtr {
         }
     }
 
-    /// Reconstructs the `Rc<allocator::Inner<...>>`, consuming the strong reference.
+    /// Reconstructs the [`Rc`] to an allocator's inner object, consuming the strong reference.
     ///
     /// # Safety
     ///
     /// - Source must be `Pool` (debug-asserted).
-    /// - Must be called **exactly once** per `OwnerPtr` — pairs with the
-    ///   `Rc::into_raw` in `IoBuffer::from_io_memory`. Calling twice is
+    /// - Must be called **exactly once** per [`OwnerPtr`]. Calling twice is
     ///   UB (double-free). Not calling leaks the Rc.
     #[inline]
     pub(crate) unsafe fn into_allocator_rc(self) -> Rc<allocator::Inner<RegisteredSlice<Aligned>>> {
@@ -301,11 +301,11 @@ impl OwnerPtr {
         unsafe { Rc::from_raw(self.inner.ptr().cast()) }
     }
 
-    /// Returns a shared reference to the allocator inner without consuming the Rc.
+    /// Returns a shared reference to the allocator inner without consuming the [`Rc`].
     ///
     /// # Safety
     ///
-    /// - Source must be `Pool`.
+    /// - Source must be `Pool` (debug-asserted).
     /// - The Rc must still be live (strong count > 0).
     #[inline]
     pub(crate) unsafe fn as_allocator_inner(&self) -> &allocator::Inner<RegisteredSlice<Aligned>> {
@@ -314,13 +314,12 @@ impl OwnerPtr {
         unsafe { &*self.inner.ptr().cast() }
     }
 
-    /// Reconstructs the `Group<IoMemory>`, consuming the strong reference.
+    /// Reconstructs the [`Group<IoMemory>`], consuming the strong reference.
     ///
     /// # Safety
     ///
     /// - Source must be `Provided` (debug-asserted).
-    /// - Must be called **exactly once** per `OwnerPtr` — pairs with the
-    ///   `Group::raw_owner` in `chunk_into_buffer`. Calling twice is
+    /// - Must be called **exactly once** per [`OwnerPtr`]. Calling twice is
     ///   UB (double-free). Not calling leaks the Rc.
     #[inline]
     pub(crate) unsafe fn into_group(self) -> Group<IoMemory> {
@@ -329,31 +328,24 @@ impl OwnerPtr {
         unsafe { Group::from_raw_owner(self.inner.ptr()) }
     }
 
-    /// Borrows the Group temporarily without consuming the Rc reference.
-    ///
-    /// Increments the strong count, then reconstructs. The caller must drop
-    /// the returned Group to restore the original refcount.
+    /// Borrows the [`Group`] temporarily without consuming the `Rc` reference.
     ///
     /// # Safety
     ///
     /// - Source must be `Provided`.
     /// - The Rc must still be live.
     #[inline]
-    pub(crate) unsafe fn borrow_group(&self) -> Group<IoMemory> {
+    pub(crate) unsafe fn with_group<R>(&self, mut f: impl FnMut(&Group<IoMemory>) -> R) -> R {
         debug_assert_eq!(self.source(), MemorySource::Provided);
-        let raw = self.inner.ptr();
-        // SAFETY: Caller guarantees Rc is live. We increment before from_raw_owner
-        // to avoid consuming our reference.
-        unsafe {
-            Rc::increment_strong_count(raw.cast::<u8>());
-            Group::from_raw_owner(raw)
-        }
+        let ptr = self.inner.ptr();
+        // SAFETY: Caller guarantees source is Provided and Rc is live; ptr is valid.
+        let group = ManuallyDrop::new(unsafe { Group::from_raw_owner(ptr) });
+        f(&group)
     }
 
     /// Returns the refcount cell for a provided buffer chunk.
     ///
-    /// Uses [`Group::metadata_element_from_raw`] to look up the refcount by
-    /// computing the chunk index from pointer arithmetic.
+    /// Uses [`Group::metadata_element_from_raw`] to look up the refcount.
     ///
     /// # Safety
     ///

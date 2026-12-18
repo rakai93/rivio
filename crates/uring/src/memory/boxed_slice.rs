@@ -16,7 +16,7 @@
 //! `Vec<MaybeUninit<u8>>`, `Box<[u8]>`, `Box<[MaybeUninit<u8>]>`) so that they can all be
 //! converted into a [`BoxedRawSlice`] cheaply.
 
-use std::{fmt, mem::MaybeUninit, pin::Pin, ptr::NonNull};
+use std::{alloc::Layout, fmt, mem::MaybeUninit, pin::Pin, ptr::NonNull};
 
 use crate::{
     memory::{
@@ -227,6 +227,30 @@ impl BorrowedRawSlice {
             }),
         }
     };
+
+    /// Create an empty raw slice with a properly aligned danling pointer.
+    ///
+    /// # Panics
+    ///
+    /// This method panics if alignment is not a power of two.
+    // TODO: Use expect() once available in const context and remove allow below
+    #[allow(clippy::manual_let_else)]
+    pub const fn empty_with_align(align: usize) -> Self {
+        let layout = match Layout::from_size_align(0, align) {
+            Ok(layout) => layout,
+            Err(_) => panic!("align is no power of two"),
+        };
+        // SAFETY: `layout.dangling_ptr()` is already non-null, so the slice pointer is as well
+        let slice = unsafe {
+            NonNull::new_unchecked(std::ptr::slice_from_raw_parts_mut(
+                layout.dangling_ptr().as_ptr(),
+                0,
+            ) as *mut [std::mem::MaybeUninit<u8>])
+        };
+        Self {
+            slice: PinnedRawSlice::wrap_ptr(slice),
+        }
+    }
 
     /// Creates a new borrowed raw slice using the given slice.
     ///
@@ -439,6 +463,15 @@ mod tests {
         let chunk = unsafe { boxed.full_chunk() };
         let subchunk = chunk.empty_chunk();
         assert!(subchunk.get_pinned_slice().is_empty());
+    }
+
+    #[test_log::test]
+    fn test_borrowed_empty_with_align() {
+        let chunk = BorrowedRawSlice::empty_with_align(16);
+        assert!(
+            chunk.get_pinned_slice().as_ptr().addr().is_multiple_of(16),
+            "empty chunk slice is not aligned"
+        );
     }
 
     #[rstest::rstest]

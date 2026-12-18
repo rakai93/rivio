@@ -21,8 +21,7 @@ fn io_buffer_alloc(c: &mut Criterion) {
             let executor = utils::RivioAsyncExecutor::new();
             b.to_async(executor).iter(|| async {
                 for _ in 0..NUM_ALLOCS {
-                    let buf = rivio::alloc_io_buffer(black_box(size));
-                    black_box(&buf);
+                    black_box(rivio::alloc_io_buffer(black_box(size)));
                 }
             });
         });
@@ -31,8 +30,7 @@ fn io_buffer_alloc(c: &mut Criterion) {
             let executor = utils::RivioAsyncExecutor::new_without_io_memory();
             b.to_async(executor).iter(|| async {
                 for _ in 0..NUM_ALLOCS {
-                    let buf = rivio::alloc_io_buffer(black_box(size));
-                    black_box(&buf);
+                    black_box(rivio::alloc_io_buffer(black_box(size)));
                 }
             });
         });
@@ -40,8 +38,7 @@ fn io_buffer_alloc(c: &mut Criterion) {
         group.bench_function("vec_baseline", |b| {
             b.iter(|| {
                 for _ in 0..NUM_ALLOCS {
-                    let buf = vec![0u8; black_box(size)];
-                    black_box(&buf);
+                    black_box(vec![0u8; black_box(size)]);
                 }
             });
         });
@@ -62,7 +59,7 @@ fn io_buffer_reuse(c: &mut Criterion) {
             for _ in 0..NUM_ALLOCS {
                 let mut buf = rivio::alloc_io_buffer(BUFFER_SIZE);
                 buf.put_bytes(0, BUFFER_SIZE);
-                black_box(&buf);
+                black_box(buf);
             }
         });
     });

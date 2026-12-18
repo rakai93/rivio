@@ -42,7 +42,6 @@ pub(crate) struct TaggedPtr<T> {
     _marker: std::marker::PhantomData<*const T>,
 }
 
-// Manual impls because PhantomData<*const T> inhibits auto-derive
 impl<T> Clone for TaggedPtr<T> {
     #[inline]
     fn clone(&self) -> Self {

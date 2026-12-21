@@ -1005,9 +1005,9 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "local-channel"
-version = "0.1.7"
+version = "0.1.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c689de2ea71f5bcc468eaddb30650a9b5d143739fc42569e571691551ac83dc"
+checksum = "24cf9ac1f80d913bc9d62e63ab4c5e457c8797a4d405f5bbc7982d9955d68ea8"
 dependencies = [
  "futures-core",
  "futures-sink",

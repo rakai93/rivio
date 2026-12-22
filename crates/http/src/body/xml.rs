@@ -123,7 +123,8 @@ impl XmlResponseBody for ResponseBuilder {
         value: &T,
     ) -> Result<Self::Output, Report<BodyError>> {
         let mut buf = rivio::alloc_io_buffer(128);
-        quick_xml::se::to_writer(&mut buf.buf_writer(), value).change_context(BodyError::Serde)?;
+        let writer = quick_xml::se::Utf8Writer(buf.buf_writer());
+        quick_xml::se::to_writer(writer, value).change_context(BodyError::Serde)?;
         self.header("content-type", b"application/xml");
         Ok(self.body(Full::from(buf)))
     }
@@ -160,7 +161,8 @@ impl<'a, S: SocketMethods> SendXmlBody for ConnectionRequest<'a, S> {
         value: &T,
     ) -> Result<Self::Output, Report<ClientError>> {
         let mut buf = rivio::alloc_io_buffer(128);
-        quick_xml::se::to_writer(&mut buf.buf_writer(), value).change_context(ClientError::Body)?;
+        let writer = quick_xml::se::Utf8Writer(buf.buf_writer());
+        quick_xml::se::to_writer(writer, value).change_context(ClientError::Body)?;
         self.header("content-type", b"application/xml");
         self.send(Full::from(buf)).await
     }

@@ -49,7 +49,7 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 serde_core = { version = "1", default-features = false, features = ["std"], optional = true }
 serde_json = { version = "1", default-features = false, features = ["std"], optional = true }
 serde_urlencoded = { version = "0.7", default-features = false, optional = true }
-quick-xml = { version = "0.42", default-features = false, features = ["serialize"], optional = true }
+quick-xml = { version = "0.43", default-features = false, features = ["serialize"], optional = true }
 static_assertions = { version = "1", default-features = false, optional = true }
 thiserror = { version = "2", default-features = false, features = ["std"] }
 tracing = { version = "0.1", default-features = false, features = ["std", "attributes"] }

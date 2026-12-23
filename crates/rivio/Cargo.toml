@@ -53,7 +53,7 @@ rivio-kernel-cfg = { path = "../kernel-cfg", version = "0.1", default-features =
 async-channel = { version = "2", default-features = false, features = ["std"] }
 clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "suggestions", "color"] }
 fastrand = { version = "2", default-features = false, features = ["std"] }
-mimalloc = { version = "0.1", default-features = false, features = ["override"] }
+mimalloc = { version = "3", default-features = false, features = ["override"] }
 os_pipe = { version = "1", default-features = false }
 proptest = { version = "1", default-features = false, features = ["std"] }
 proptest-derive = { version = "0.9", default-features = false }

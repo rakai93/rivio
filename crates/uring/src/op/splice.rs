@@ -18,7 +18,7 @@ bitflags! {
         const NONBLOCK = libc::SPLICE_F_NONBLOCK;
         /// Indicate that more data will follow in a subsequent splice call.
         const MORE = libc::SPLICE_F_MORE;
-        /// The input file descriptor is a fixed file registered with io_uring.
+        /// The input file descriptor is a fixed file registered with `io_uring`.
         const FD_IN_FIXED = 1 << 31;
     }
 }

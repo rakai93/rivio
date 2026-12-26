@@ -274,7 +274,7 @@ mod tests {
             // A stronger check: if we consume all pending notifications, they match
             let mut remaining_notifications = 0;
             loop {
-                let mut fut = Box::pin(notify.notified());
+                let mut fut = std::pin::pin!(notify.notified());
                 let mut cx = Context::from_waker(&w);
                 match fut.as_mut().poll(&mut cx) {
                     Poll::Ready(()) => remaining_notifications += 1,

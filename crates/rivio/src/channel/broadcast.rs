@@ -431,7 +431,7 @@ struct Inner<T> {
     /// Number of active senders.
     sender_count: usize,
     /// Wakers for receivers waiting for new messages.
-    recv_wakers: SmallVec<[Waker; 4]>,
+    recv_wakers: SmallVec<Waker, 4>,
 }
 
 impl<T: Clone> Inner<T> {

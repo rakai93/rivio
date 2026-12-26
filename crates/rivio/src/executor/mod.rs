@@ -604,7 +604,7 @@ impl Executor {
         &self,
         ops: &[*mut dyn Op],
         waker: &Waker,
-    ) -> Result<SmallVec<[OpKey; 3]>> {
+    ) -> Result<SmallVec<OpKey, 3>> {
         let mut internal = self.shared.internal.borrow_mut();
         // SAFETY: Caller guarantees all op pointers are valid and pinned.
         unsafe { internal.ring.enqueue_linked(ops, waker) }.change_context(Error::IO)

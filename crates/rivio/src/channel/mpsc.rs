@@ -497,7 +497,7 @@ struct Inner<T> {
     capacity: Option<usize>,
     recv_waker: Option<Waker>,
     /// Wakers for senders blocked on a full channel.
-    send_wakers: SmallVec<[Waker; 1]>,
+    send_wakers: SmallVec<Waker, 1>,
     sender_count: usize,
     receiver_closed: bool,
 }

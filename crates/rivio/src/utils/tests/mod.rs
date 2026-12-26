@@ -250,7 +250,7 @@ impl TestUring {
         &mut self,
         ops: &[*mut dyn Op],
         waker: &Waker,
-    ) -> UringResult<SmallVec<[OpKey; 3]>> {
+    ) -> UringResult<SmallVec<OpKey, 3>> {
         let mut indices = SmallVec::with_capacity(ops.len());
         for &op in ops {
             // SAFETY: Caller guarantees all pointers are valid.
@@ -264,7 +264,7 @@ impl TestUring {
         &mut self,
         ops: &[*mut dyn Op],
         waker: &Waker,
-    ) -> UringResult<SmallVec<[OpKey; 3]>> {
+    ) -> UringResult<SmallVec<OpKey, 3>> {
         // SAFETY: Same contract as enqueue_linked.
         unsafe { self.enqueue_linked(ops, waker) }
     }

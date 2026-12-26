@@ -579,7 +579,7 @@ impl Uring {
         &mut self,
         ops: &[*mut dyn Op],
         waker: &Waker,
-    ) -> Result<SmallVec<[OpKey; 3]>> {
+    ) -> Result<SmallVec<OpKey, 3>> {
         // SAFETY: Caller provides the safety guarantees for all pointers.
         unsafe { self.enqueue_linked_impl(ops, waker, SqeFlags::IO_LINK) }
     }
@@ -603,7 +603,7 @@ impl Uring {
         &mut self,
         ops: &[*mut dyn Op],
         waker: &Waker,
-    ) -> Result<SmallVec<[OpKey; 3]>> {
+    ) -> Result<SmallVec<OpKey, 3>> {
         // SAFETY: Caller provides the safety guarantees for all pointers.
         unsafe { self.enqueue_linked_impl(ops, waker, SqeFlags::IO_HARDLINK) }
     }
@@ -621,7 +621,7 @@ impl Uring {
         ops: &[*mut dyn Op],
         waker: &Waker,
         link_flag: SqeFlags,
-    ) -> Result<SmallVec<[OpKey; 3]>> {
+    ) -> Result<SmallVec<OpKey, 3>> {
         ensure!(
             ops.len() >= 2,
             std::io::Error::from(std::io::ErrorKind::InvalidInput)

@@ -87,7 +87,7 @@ use crate::{Result, executor::Executor, op_timeout::OpTimeout};
 /// Used by [`ChainableOps::collect_op_ptrs_and_mark_submitted`] to gather all operations
 /// in a chain before submitting them as a linked batch.
 #[derive(Default)]
-pub struct OpPtrs(pub(crate) SmallVec<[*mut dyn Op; 3]>);
+pub struct OpPtrs(pub(crate) SmallVec<*mut dyn Op, 3>);
 
 impl OpPtrs {
     /// Creates a new empty collection.

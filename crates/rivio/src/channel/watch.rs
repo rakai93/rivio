@@ -490,7 +490,7 @@ struct Inner<T> {
     version: Cell<u64>,
     closed: Cell<bool>,
     receiver_count: Cell<usize>,
-    wakers: RefCell<SmallVec<[Waker; 4]>>,
+    wakers: RefCell<SmallVec<Waker, 4>>,
 }
 
 impl<T> Inner<T> {

@@ -31,10 +31,10 @@
 //!         buf: &mut BufAccumulator,
 //!     ) -> Result<DecodeResult<Self::Frame>, Report<Self::Error>> {
 //!         // Need at least 2 bytes for the length prefix.
-//!         let header = match buf.peek(2) {
-//!             Some(h) if h.len() == 2 => h,
-//!             _ => return Ok(DecodeResult::NeedData),
-//!         };
+//!         let header = buf.peek(2);
+//!         if header.len() != 2 {
+//!             return Ok(DecodeResult::NeedData);
+//!         }
 //!
 //!         let frame_len = u16::from_be_bytes([header[0], header[1]]) as usize;
 //!         if frame_len > 65535 {
@@ -48,7 +48,7 @@
 //!
 //!         // Skip the length prefix and consume the payload.
 //!         buf.advance(2);
-//!         let payload = buf.consume_exact(frame_len);
+//!         let payload = buf.consume_exact(frame_len).collect();
 //!         Ok(DecodeResult::Frame(payload))
 //!     }
 //!

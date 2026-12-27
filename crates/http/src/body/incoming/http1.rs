@@ -372,7 +372,7 @@ impl<S: SocketMethods> Http1Body<S> {
         let mut total = 0u64;
 
         // Drain any accumulator leftovers into the pipe, then splice pipe→fd.
-        while let Some(view) = self.acc.drain_front() {
+        while let Some(view) = self.acc.pop() {
             let view_len = view.remaining();
             if view_len == 0 {
                 continue;

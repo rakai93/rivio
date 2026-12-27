@@ -486,7 +486,7 @@ impl Http1BodyDecoder {
                 }
 
                 // Check if this is the empty trailer case (starts with `\r\n`).
-                if buf.peek(2).is_some_and(|p| p == b"\r\n") {
+                if buf.peek(2) == b"\r\n" {
                     buf.advance(2);
                     *chunked_state = ChunkedState::Done;
                     return Ok(DecodeResult::Frame(Http1BodyFrame::Done));
@@ -547,7 +547,7 @@ impl Decoder for Http1BodyDecoder {
                 if buf.is_empty() {
                     return Ok(DecodeResult::NeedData);
                 }
-                let view = buf.drain_front().unwrap();
+                let view = buf.pop().unwrap();
                 Ok(DecodeResult::Frame(Http1BodyFrame::Data(view)))
             }
             BodyDecoderState::Done => Ok(DecodeResult::Frame(Http1BodyFrame::Done)),
@@ -566,7 +566,7 @@ impl Decoder for Http1BodyDecoder {
                 } else {
                     // Drain remaining as final data frame. The caller will get
                     // Done on the next call.
-                    let view = buf.drain_front().unwrap();
+                    let view = buf.pop().unwrap();
                     Ok(Http1BodyFrame::Data(view))
                 }
             }

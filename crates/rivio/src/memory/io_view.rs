@@ -385,6 +385,17 @@ impl From<&'static [u8]> for IoBufferView {
     }
 }
 
+impl<const N: usize> From<&'static [u8; N]> for IoBufferView {
+    /// Creates an immutable view wrapping a static byte array.
+    ///
+    /// **No allocation, no copy.** Clone and Drop are no-ops.
+    /// Equivalent to [`IoBufferView::from_static`].
+    #[inline]
+    fn from(data: &'static [u8; N]) -> Self {
+        Self::from_static(data)
+    }
+}
+
 impl From<&'static str> for IoBufferView {
     /// Creates an immutable view wrapping a static string slice.
     ///
@@ -393,6 +404,16 @@ impl From<&'static str> for IoBufferView {
     #[inline]
     fn from(data: &'static str) -> Self {
         Self::from_static_str(data)
+    }
+}
+
+impl From<IoBuffer> for IoBufferView {
+    /// Creates an [`IoBufferView`] by freezing the given [`IoBuffer`].
+    ///
+    /// Equivalent to [`IoBuffer::freeze`].
+    #[inline]
+    fn from(value: IoBuffer) -> Self {
+        value.freeze()
     }
 }
 
@@ -1209,5 +1230,18 @@ mod tests {
         let v2 = view.clone();
         drop(view);
         assert_eq!(v2.as_ref(), b"static str");
+    }
+
+    #[test_log::test]
+    fn test_from_io_buffer() {
+        let buffer = IoBuffer::copy_from_slice(b"hello from IoBuffer");
+        let view: IoBufferView = buffer.into();
+
+        assert_eq!(view.as_ref(), b"hello from IoBuffer");
+        assert_eq!(view.len(), 19);
+
+        let v2 = view.clone();
+        drop(view);
+        assert_eq!(v2.as_ref(), b"hello from IoBuffer");
     }
 }

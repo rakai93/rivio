@@ -215,10 +215,7 @@ mod tests {
         ) -> Result<DecodeResult<Self::Frame>, Report<Self::Error>> {
             if let Some(pos) = buf.find(b"\n") {
                 // Consume the line including the \n.
-                let views = buf.consume_exact(pos + 1);
-                // For simplicity, return the first view (tests use single-buffer inputs).
-                // A real impl would concatenate if spanning.
-                Ok(DecodeResult::Frame(views.into_iter().next().unwrap()))
+                Ok(DecodeResult::Frame(buf.assemble(pos + 1)))
             } else {
                 Ok(DecodeResult::NeedData)
             }
@@ -232,7 +229,7 @@ mod tests {
                 Err(Report::new(LineError("unexpected EOF".into())))
             } else {
                 // Return remaining data as final line (no trailing \n).
-                Ok(buf.drain_front().unwrap())
+                Ok(buf.pop().unwrap())
             }
         }
     }

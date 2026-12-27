@@ -127,25 +127,8 @@ impl Decoder for Http2FrameDecoder {
 }
 
 /// Reads exactly 9 bytes for the frame header, consuming them from the accumulator.
-fn read_header(buf: &mut BufAccumulator) -> [u8; frame::FRAME_HEADER_SIZE] {
-    let mut out = [0u8; frame::FRAME_HEADER_SIZE];
-    // Fast path: front buffer has all 9 bytes.
-    if let Some(slice) = buf.peek(frame::FRAME_HEADER_SIZE)
-        && slice.len() >= frame::FRAME_HEADER_SIZE
-    {
-        out.copy_from_slice(slice);
-        buf.advance(frame::FRAME_HEADER_SIZE);
-        return out;
-    }
-    // Slow path: header spans buffers.
-    let views = buf.consume_exact(frame::FRAME_HEADER_SIZE);
-    let mut written = 0;
-    for view in &views {
-        let data: &[u8] = view;
-        out[written..written + data.len()].copy_from_slice(data);
-        written += data.len();
-    }
-    out
+fn read_header(buf: &mut BufAccumulator) -> IoBufferView {
+    buf.assemble(frame::FRAME_HEADER_SIZE)
 }
 
 #[cfg(test)]

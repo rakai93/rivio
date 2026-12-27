@@ -50,18 +50,8 @@
 //!     ) -> Result<DecodeResult<Self::Frame>, Report<Self::Error>> {
 //!         // Search for newline across the buffer chain.
 //!         if let Some(pos) = buf.find(b"\n") {
-//!             // Consume the line including the delimiter.
-//!             let mut lines = buf.consume_exact(pos + 1);
-//!             if lines.len() == 1 {
-//!                 Ok(DecodeResult::Frame(lines.remove(0)))
-//!             } else {
-//!                 let len: usize = lines.iter().map(|line| line.len()).sum();
-//!                 let mut buffer = rivio::alloc_io_buffer(len + 4);
-//!                 for line in lines {
-//!                     buffer.put(line);
-//!                 }
-//!                 Ok(DecodeResult::Frame(buffer.freeze()))
-//!             }
+//!             // `assemble` avoids allocations and copies if possible
+//!             Ok(DecodeResult::Frame(buf.assemble(pos + 1)))
 //!         } else {
 //!             Ok(DecodeResult::NeedData)
 //!         }
@@ -74,7 +64,7 @@
 //!         if buf.is_empty() {
 //!             Err(Report::new(LineError("unexpected EOF")))
 //!         } else {
-//!             Ok(buf.drain_front().unwrap())
+//!             Ok(buf.pop().unwrap())
 //!         }
 //!     }
 //! }

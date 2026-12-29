@@ -497,6 +497,34 @@ impl Executor {
         handle
     }
 
+    /// Spawns a new non-`'static` future into this executor.
+    ///
+    /// # Safety
+    ///
+    /// The caller has to ensure that the referenced scope outlives the future,
+    /// e.g. the handle must be joined before the referenced data goes out of scope.
+    /// Alternatively, the future itself can notify a caller system that it is completed
+    /// in which case the handle does not need to be joined.
+    ///
+    /// Cancelling the handle is not sufficient as the future object is still alive until
+    /// the next executor poll cycle.
+    #[inline]
+    pub unsafe fn spawn_scoped<'a, F: Future + 'a>(&self, future: F) -> TaskHandle<'a, F::Output> {
+        let mut internal = self.shared.internal.borrow_mut();
+        let session_key = context::current_session_key();
+
+        let (task, handle) = Task::new_pair(future, internal.notifier.clone(), session_key);
+
+        // SAFETY: The caller guarantees that referenced data outlives the future,
+        // so transmuting the future to 'static here is safe
+        let task =
+            unsafe { std::mem::transmute::<task::TaskRef<'a>, task::TaskRef<'static>>(task) };
+        tracing::trace!(?task, "Spawned new task");
+        internal.staged_tasks.push((task.into_arc(), None));
+
+        handle
+    }
+
     /// Creates a task queue with the given configuration.
     ///
     /// Tasks spawned into the returned [`TaskQueue`] are scheduled according to
@@ -1075,7 +1103,7 @@ mod tests {
         let executor = make_executor();
         executor
             .block_on(async {
-                let handle = crate::spawn(async { 99u32 });
+                let handle = executor.spawn(async { 99u32 });
                 let result = handle.await;
                 assert_eq!(result, 99, "spawned task should return its value");
             })
@@ -1087,14 +1115,32 @@ mod tests {
         let executor = make_executor();
         executor
             .block_on(async {
-                let h1 = crate::spawn(async { 1u32 });
-                let h2 = crate::spawn(async { 2u32 });
-                let h3 = crate::spawn(async { 3u32 });
+                let h1 = executor.spawn(async { 1u32 });
+                let h2 = executor.spawn(async { 2u32 });
+                let h3 = executor.spawn(async { 3u32 });
                 assert_eq!(
                     h1.await + h2.await + h3.await,
                     6,
                     "spawned task results should sum to 6"
                 );
+            })
+            .unwrap();
+    }
+
+    #[test_log::test]
+    fn test_spawn_scoped_task_runs() {
+        let executor = make_executor();
+        executor
+            .block_on(async {
+                let mut called = false;
+                // SAFETY: handle is awaited before cell goes out of scope
+                let handle = unsafe {
+                    executor.spawn_scoped(async {
+                        called = true;
+                    })
+                };
+                handle.await;
+                assert!(called, "spawned scoped task should have been executed");
             })
             .unwrap();
     }
@@ -1257,7 +1303,7 @@ mod tests {
         let finished_clone = finished.clone();
         executor
             .block_on(async {
-                let handle = crate::spawn(async move {
+                let handle = executor.spawn(async move {
                     // This yield ensures the task doesn't complete immediately
                     crate::yield_now().await;
                     finished_clone.set(true);
@@ -1280,7 +1326,7 @@ mod tests {
         let finished_clone = finished.clone();
         executor
             .block_on(async {
-                let handle = crate::spawn(async move {
+                let handle = executor.spawn(async move {
                     crate::yield_now().await;
                     finished_clone.set(true);
                 });
@@ -1300,7 +1346,7 @@ mod tests {
         let executor = make_executor();
         executor
             .block_on(async {
-                let handle = crate::spawn_background(async {
+                let handle = executor.spawn_background(async {
                     loop {
                         crate::yield_now().await;
                     }
@@ -1319,7 +1365,7 @@ mod tests {
         let flag_clone = flag.clone();
         executor
             .block_on(async {
-                let handle = crate::spawn_background(async move {
+                let handle = executor.spawn_background(async move {
                     flag_clone.set(true);
                 });
                 handle.detach();
@@ -1340,7 +1386,7 @@ mod tests {
         let dropped_clone = dropped.clone();
         executor
             .block_on(async {
-                let handle = crate::spawn_background(async move {
+                let handle = executor.spawn_background(async move {
                     // Use a drop guard to detect when the future is dropped
                     struct DropGuard(Rc<Cell<bool>>);
                     impl Drop for DropGuard {

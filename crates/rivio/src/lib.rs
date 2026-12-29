@@ -502,6 +502,8 @@ pub mod op_stream;
 pub mod op_timeout;
 pub mod pipe;
 pub mod recoverable;
+#[cfg(feature = "sync")]
+mod scope;
 mod select;
 pub mod signal;
 pub mod stdio;
@@ -537,6 +539,11 @@ pub mod prelude {
         using_buf_mut, using_buf_mut_registered, using_buf_registered, using_group,
     };
 }
+
+pub use blocking::spawn_blocking;
+pub use budget::{DEFAULT_PREEMPTION_BUDGET, unconstrained};
+#[cfg(feature = "sync")]
+pub use scope::{Scope, scope};
 
 /// Shorthand for `std::result::Result<T, error_stack::Report<Error>>` used throughout this crate.
 pub type Result<T> = std::result::Result<T, error_stack::Report<Error>>;
@@ -658,9 +665,6 @@ impl std::fmt::Debug for Error {
         }
     }
 }
-
-pub use blocking::spawn_blocking;
-pub use budget::{DEFAULT_PREEMPTION_BUDGET, unconstrained};
 
 /// Spawns a new future into the currently entered executor.
 ///

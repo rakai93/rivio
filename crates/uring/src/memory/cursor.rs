@@ -8,7 +8,10 @@
 //! provided by [`StableRawSlice`] and a proper [`Buf`] and [`BufMut`] implementation
 //! working with this raw memory.
 
-use std::fmt;
+use std::{
+    fmt,
+    ops::{Deref, DerefMut},
+};
 
 use bytes::{Buf, BufMut, buf::UninitSlice};
 
@@ -246,6 +249,31 @@ impl<B: StableRawSlice> AsMut<[u8]> for Cursor<B> {
     }
 }
 
+/// Shortcut to acquire a reference to the currently filled part of this cursor.
+///
+/// Note that this returns the same data as the [`Buf::chunk`] implementation.
+/// Thus, calls to [`Buf::advance`] will also affect the data returned by this [`AsRef::as_ref`].
+impl<B: StableRawSlice> Deref for Cursor<B> {
+    type Target = [u8];
+
+    fn deref(&self) -> &Self::Target {
+        self.chunk()
+    }
+}
+
+/// Shortcut to acquire a mutable reference to the currently filled part of this cursor.
+///
+/// Note that this returns the same data as the [`Buf::chunk`] implementation, but allows
+/// mutating the buffer's contents. Thus, calls to [`Buf::advance`] will also affect the data
+/// returned by this [`AsMut::as_mut`].
+impl<B: StableRawSlice> DerefMut for Cursor<B> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        let pinned_slice = self.buffer.get_pinned_slice_mut();
+        // SAFETY: Bytes in [pos..initialized] have been written and are initialized.
+        unsafe { pinned_slice.slice_mut(self.pos..self.initialized) }
+    }
+}
+
 impl<B: StableRawSlice> Buf for Cursor<B> {
     #[inline]
     fn remaining(&self) -> usize {
@@ -333,6 +361,32 @@ impl From<String> for Cursor<super::boxed_slice::BoxedRawSlice> {
     /// Converts a `String` into a cursor with its existing data marked as initialized.
     fn from(s: String) -> Self {
         s.into_bytes().into()
+    }
+}
+
+impl<B: StableRawSlice> PartialEq for Cursor<B> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_ref() == other.as_ref()
+    }
+}
+
+impl<B: StableRawSlice> Eq for Cursor<B> {}
+
+impl<B: StableRawSlice> PartialEq<&[u8]> for Cursor<B> {
+    fn eq(&self, other: &&[u8]) -> bool {
+        self.as_ref() == *other
+    }
+}
+
+impl<B: StableRawSlice> PartialEq<&str> for Cursor<B> {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_ref() == other.as_bytes()
+    }
+}
+
+impl<const N: usize, B: StableRawSlice> PartialEq<&[u8; N]> for Cursor<B> {
+    fn eq(&self, other: &&[u8; N]) -> bool {
+        self.as_ref() == *other
     }
 }
 

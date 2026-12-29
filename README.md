@@ -25,30 +25,34 @@ functionality or integration into other ecosystems:
 
 ## Key Design Principles
 
-- **Thread-per-core** — each thread has its own executor and `io_uring` ring; no
-  cross-thread synchronisation. Most types are `!Send` and `!Sync`.
-- **Explicit memory management** — buffers are pre-registered with the kernel to
-  avoid per-operation page-table walks. Direct I/O support is first-class.
-- **Zero-copy where possible** — provided buffer groups let the kernel select
-  buffers for multishot operations without round-tripping to userspace.
-- **Minimal allocations** — operations reuse buffers; the executor avoids boxing
-  futures when possible.
+- **Thread-per-core** — each thread has its own executor and `io_uring` ring, avoiding cross-thread synchronisation.
+  Most types are `!Send` and `!Sync`.
+- **Explicit memory management** — memory allocations are explicit, giving full control over allocations and buffer
+  (re-)usage.
+- **Zero-copy** — APIs support zero-copy where possible, allowing construction of efficient data pipelines.
 
 ## Quick Start
 
-```no_run
+```rust
+use rivio::fs::File;
 use rivio::prelude::*;
 
-fn main() -> rivio::Result<()> {
-    let executor = Executor::new()?;
-    executor.block_on(async {
-        let file = rivio::fs::File::open("/etc/hostname").await?;
-        let buffer = Cursor::new(vec![0u8; 256]);
-        let buffer = file.read(0, using_buf_mut(buffer)).await?;
-        println!("{}", std::str::from_utf8(buffer.as_ref()).unwrap_or("?"));
-        rivio::Result::Ok(())
-    })??;
-    Ok(())
+// `rivio::main` generates boilerplate code like setting up the executor
+// or configuring I/O memory if requested
+#[rivio::main(io_memory = 2 * 1024 * 1024)]
+async fn main() -> rivio::Result<()> {
+    // Well known async APIs like `File`
+    let file = File::open("/etc/hostname").await?;
+
+    // Explicit memory management: `Vec<u8>` is used to allocate 256 bytes,
+    // the `Cursor` type allows writing into and reading from it while keeping
+    // track of the positions
+    let buffer = Cursor::new(vec![0u8; 256]);
+
+    // Buffers are passed to `io_uring` operations and returned on success
+    let buffer = file.read(0, buffer).await?;
+    println!("{}", String::from_utf8_lossy(&buffer));
+    rivio::Result::Ok(())
 }
 ```
 
@@ -82,7 +86,7 @@ RUSTFLAGS="-D warnings" cargo build --features full --examples
 # Run unit tests (fast, uses mocks)
 cargo nextest run --features full,testing --lib
 
-# Run integration tests (requires Linux with io_uring)
+# Run integration tests (requires Linux with io_uring support)
 cargo nextest run --features full --test '*'
 
 # Run doctests
@@ -100,5 +104,5 @@ cargo machete --with-metadata
 
 ## Requirements
 
-- Linux kernel 5.11+ (for full `io_uring` feature support)
+- Linux kernel 5.6+
 - Rust stable toolchain

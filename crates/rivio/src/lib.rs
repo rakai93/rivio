@@ -1,4 +1,4 @@
-//! # rivio — thread-per-core asynchronous runtime
+//! # rivio
 //!
 //! `rivio` is a lightweight asynchronous runtime built on top of Linux `io_uring`.
 //! It follows the thread-per-core architecture for optimal performance: (almost) all
@@ -8,9 +8,9 @@
 //! ring, enabling zero-contention I/O at the kernel level. Tasks are spawned onto the
 //! local executor and driven forward by polling the ring for completions.
 //!
-//! # Getting Started
+//! ## Getting Started
 //!
-//! The `#[rivio::main]` macro transforms an async function into a synchronous
+//! The [`#[rivio::main]`](crate::main) macro transforms an async function into a synchronous
 //! entry point that creates an executor and runs the body:
 //!
 //! ```
@@ -24,20 +24,36 @@
 //! }
 //! ```
 //!
-//! For fine-grained control, use the builder:
+//! For fine-grained control, the [`#[rivio::main]`](crate::main) macro can be configured via attributes:
 //!
 //! ```
 //! use rivio::prelude::*;
 //!
-//! # fn main() -> rivio::Result<()> {
-//! let executor = Executor::builder()
-//!     .io_memory(2 * 1024 * 1024)  // 2 MiB pre-registered I/O memory
-//!     .build()?;
-//! # Ok(())
-//! # }
+//! #[rivio::main(io_memory = 2_097_152)]
+//! async fn main() -> rivio::Result<()> {
+//!     // ... body ...
+//!     Ok(())
+//! }
 //! ```
 //!
-//! # Task Spawning
+//! Alternatively or in scenarios outside of `main`, [`Executor::builder`](executor::Executor::builder)
+//! can be used to configure and run an executor.
+//!
+//! ```
+//! use rivio::prelude::*;
+//!
+//! fn main() -> rivio::Result<()> {
+//!     let executor = Executor::builder()
+//!         .io_memory(2 * 1024 * 1024)  // 2 MiB pre-registered I/O memory
+//!         .build()?;
+//!     executor.block_on(async {
+//!         // ... body ...
+//!     })?;
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ## Task Spawning
 //!
 //! Tasks are lightweight async computations running on the executor. Spawn them
 //! with [`spawn`] and await their result via [`TaskHandle`](executor::TaskHandle):
@@ -53,62 +69,165 @@
 //! }
 //! ```
 //!
-//! Use [`yield_now`] to cooperatively yield control back to the executor, allowing
-//! other ready tasks to make progress.
+//! Dropping a [`TaskHandle`](executor::TaskHandle) will cancel the underlying task.
+//! [`cancel`](executor::TaskHandle::cancel) does the same, but is more explicit.
 //!
-//! # File-System Access
+//! ```
+//! use std::cell::Cell;
+//! use std::rc::Rc;
+//! use rivio::prelude::*;
+//!
+//! #[rivio::main]
+//! async fn main() -> rivio::Result<()> {
+//!     let done = Rc::new(Cell::new(false));
+//!     let done_clone = done.clone();
+//!
+//!     let handle = rivio::spawn(async move { done_clone.set(true); });
+//!     handle.cancel();
+//!
+//!     assert!(!done.get());
+//!     Ok(())
+//! }
+//! ```
+//!
+//! To keep a task running even if the [`TaskHandle`](executor::TaskHandle) is dropped,
+//! use [`detach`](executor::TaskHandle::detach).
+//!
+//! ```
+//! use std::cell::Cell;
+//! use std::rc::Rc;
+//! use rivio::prelude::*;
+//!
+//! #[rivio::main]
+//! async fn main() -> rivio::Result<()> {
+//!     let done = Rc::new(Cell::new(false));
+//!     let done_clone = done.clone();
+//!
+//!     let handle = rivio::spawn(async move { done_clone.set(true); });
+//!     handle.detach();
+//!
+//!     rivio::yield_now().await;
+//!
+//!     assert!(done.get());
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ### Task sets
+//!
+//! A [`TaskSet`](task_set::TaskSet) can be used to spawn related tasks and keep track of their
+//! results collectively. See the module and struct documentation for details.
+//!
+//! ```
+//! use futures_util::StreamExt;
+//! use rivio::prelude::*;
+//! use rivio::task_set::TaskSet;
+//!
+//! #[rivio::main]
+//! async fn main() -> rivio::Result<()> {
+//!     let mut set = TaskSet::new();
+//!     for i in 0..10 {
+//!         set.spawn(async move { i * 2 });
+//!     }
+//!
+//!     let sum = set.fold(0, |acc, x| async move { acc + x }).await;
+//!     assert_eq!(sum, 90);
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ### Task queues
+//!
+//! In cases where simple [`TaskSet`](task_set::TaskSet)s are insufficient, a first-class task queue
+//! can be created via [`create_task_queue`](executor::Executor::create_task_queue).
+//!
+//! The passed [`TaskQueueConfig`](executor::TaskQueueConfig) configures how the queue and all
+//! contained tasks behave, e.g. how many shares the tasks are allowed to consume or how
+//! they should behave once [`block_on`](executor::Executor::block_on) exits.
+//!
+//! ## Multi-threading
+//!
+//! rivio is optimized for single-threaded scenarios and uses Rust's type system to
+//! enforce this on type level. It is impossible to send most types across thread
+//! boundaries, ensuring the workload running on a rivio executor stays within
+//! the same thread.
+//!
+//! To make use of multiple cores, an [`ExecutorPool`](executor::ExecutorPool) can be used
+//! to run the same async main function or future on multiple threads. The easiest way
+//! to start a multi-threaded server application is by using [`#[rivio:pool]`](crate::pool):
+//!
+//! ```
+//! use rivio::prelude::*;
+//!
+//! #[rivio::pool]
+//! async fn main(thread_index: usize) {
+//!     // ... body ...
+//!     # let _ = thread_index;
+//! }
+//! ```
+//!
+//! A common scenario is distributing work from incoming network connections across multiple threads,
+//! which is possible by
+//!
+//! ```no_run
+//! use std::net::Ipv4Addr;
+//! use rivio::prelude::*;
+//!
+//! #[rivio::pool]
+//! async fn main(_index: usize) {
+//!     let listener = rivio::net::TcpListenerBuilder::new()
+//!         .reuseport(true)
+//!         .bind((Ipv4Addr::LOCALHOST, 8000u16))
+//!         .await
+//!         .expect("failed to bind listener");
+//!
+//!     // `reuseport(true)` allows multiple listeners from all threads to bind to the same port,
+//!     // causing the kernel to distribute incoming connections between the listeners
+//!     # let _ = listener;
+//! }
+//! ```
+//!
+//! More utilities for spreading workload over multiple threads will follow in future versions.
+//!
+//! ## File-System Access
 //!
 //! The [`fs`] module provides asynchronous file operations. Reading and writing
 //! require explicit buffer management — you allocate a buffer, pass it to the
 //! operation, and get it back (potentially filled) on completion.
 //!
 //! ```no_run
-//! use rivio::{prelude::*, fs::File};
+//! use std::path::Path;
+//! use rivio::fs::{File, create_dir_all};
+//! use rivio::prelude::*;
 //!
 //! #[rivio::main]
 //! async fn main() -> rivio::Result<()> {
+//!     let folder = Path::new("/tmp");
+//!     create_dir_all(&folder).await?;
+//!
 //!     let file = File::options()
-//!         .read(true).write(true).create(true)
-//!         .open("/tmp/rivio-example.txt")
+//!         .read(true)
+//!         .write(true)
+//!         .create(true)
+//!         .open(folder.join("example.txt"))
 //!         .await?;
 //!
 //!     // Write an entire buffer (retries partial writes automatically)
+//!     // Note: Simply passing `b"hello"` does not work as `&[u8; N]`
+//!     // cannot represent the result of a partial write.
+//!     // Use `&b"..."[..]` to make it a `&[u8]` which works here.
 //!     file.write_all(0, &b"hello"[..]).await?;
 //!
 //!     // Read into an allocated buffer
 //!     let buffer = Cursor::new(vec![0u8; 64]);
-//!     let buffer = file.read(0, using_buf_mut(buffer)).await?;
-//!     assert_eq!(buffer.as_ref(), b"hello");
+//!     let buffer = file.read(0, buffer).await?;
+//!     assert_eq!(buffer, b"hello");
 //!
 //!     Ok(())
 //! }
 //! ```
 //!
-//! # I/O Memory
-//!
-//! Executors can pre-allocate and register memory with the kernel. Operations
-//! using registered memory skip the per-call page-table walk, reducing latency.
-//!
-//! The [`IoBuffer`](memory::io::IoBuffer) type transparently allocates from
-//! registered memory when available, falling back to the heap otherwise:
-//!
-//! ```no_run
-//! use rivio::{prelude::*, fs::File};
-//!
-//! #[rivio::main(io_memory = 2097152)]
-//! async fn main() -> rivio::Result<()> {
-//!     let file = File::open("/etc/hostname").await?;
-//!
-//!     // Allocate from registered I/O memory when possible
-//!     let buffer = file.alloc_io_buffer(256);
-//!     let buffer = file.read(0, using_io_buffer_read(buffer)).await?;
-//!     println!("hostname: {:?}", std::str::from_utf8(buffer.as_ref()));
-//!
-//!     Ok(())
-//! }
-//! ```
-//!
-//! # Direct I/O
+//! ### Direct I/O
 //!
 //! For workloads that benefit from bypassing the page cache, [`DioFile`](fs::DioFile)
 //! provides direct I/O as a first-class feature. It handles alignment requirements
@@ -122,10 +241,12 @@
 //! async fn main() -> rivio::Result<()> {
 //!     let file = DioFile::create("/tmp/rivio-dio-example.txt").await?;
 //!
+//!     // `alloc_dio_buffer` also returns an `IoBuffer` and encodes
+//!     // the direct I/O requirements into it.
 //!     let mut buffer = file.alloc_dio_buffer(64);
 //!     buffer.put(&b"direct I/O data"[..]);
 //!
-//!     let (_, written) = file.write(0, using_io_buffer_write(buffer)).await?;
+//!     let (_, written) = file.write(0, buffer).await?;
 //!     // Direct I/O writes full blocks; truncate to the actual data length
 //!     file.ftruncate(15).await?;
 //!
@@ -133,10 +254,9 @@
 //! }
 //! ```
 //!
-//! # Networking
+//! ## Networking
 //!
-//! The [`net`] module provides TCP networking primitives. All operations go
-//! through `io_uring` for maximum efficiency:
+//! The [`net`] module provides TCP networking primitives.
 //!
 //! ```no_run
 //! use rivio::prelude::*;
@@ -149,14 +269,13 @@
 //! #[rivio::main]
 //! async fn main() -> rivio::Result<()> {
 //!     // Bind and listen
-//!     let listener: TcpListener<Ipv4SocketAddr> =
-//!         TcpListener::bind((Ipv4Addr::LOCALHOST, 8080)).await?;
+//!     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 8080)).await?;
 //!
 //!     // Connect from the same executor
 //!     let client = TcpStream::connect(listener.local_addr()).await?;
 //!
 //!     // Send data
-//!     let (_, sent) = client.send(using_buf(&b"ping"[..]), SendFlags::default()).await?;
+//!     let (_, sent) = client.send(&b"ping"[..], SendFlags::default()).await?;
 //!     assert_eq!(sent, 4);
 //!
 //!     client.close().await?;
@@ -169,18 +288,17 @@
 //! a single submission:
 //!
 //! ```no_run
+//! use std::net::Ipv4Addr;
+//! use futures_util::StreamExt;
 //! use rivio::prelude::*;
 //! use rivio::net::{TcpListener, TcpStream};
 //! use rivio::net::socket::SocketMethods;
 //! use rivio::uring::Ipv4SocketAddr;
 //! use rivio::uring::op::{AcceptFlags, SendFlags};
-//! use std::net::Ipv4Addr;
-//! use futures_util::StreamExt;
 //!
 //! #[rivio::main]
 //! async fn main() -> rivio::Result<()> {
-//!     let listener: TcpListener<Ipv4SocketAddr> =
-//!         TcpListener::bind((Ipv4Addr::LOCALHOST, 8080)).await?;
+//!     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 8080)).await?;
 //!
 //!     // Promote to a fixed fd for lower per-operation overhead
 //!     let mut stream = TcpStream::connect(listener.local_addr()).await?;
@@ -200,7 +318,76 @@
 //! }
 //! ```
 //!
-//! # Timers
+//! ## Memory management
+//!
+//! In rivio, memory management is explicit, meaning you control where memory is allocated
+//! and how it is (re-)used as read or write buffers.
+//!
+//! For details of the underlying memory model, structs and traits, see [`rivio::uring::memory`](crate::uring::memory).
+//!
+//! ### I/O Memory
+//!
+//! Executors can pre-allocate and register memory with the kernel. Operations
+//! using registered memory skip the per-call page-table walk, reducing latency.
+//!
+//! The [`IoBuffer`](memory::io::IoBuffer) type transparently allocates from
+//! registered memory when available, falling back to the heap otherwise.
+//! It abstracts all the described details and provides an easy-to-use but powerful
+//! user-facing API.
+//!
+//! ```
+//! use rivio::{prelude::*, fs::File};
+//!
+//! #[rivio::main(io_memory = 2097152)]
+//! async fn main() -> rivio::Result<()> {
+//!     let file = File::open("/etc/hostname").await?;
+//!
+//!     // Allocate from registered I/O memory when possible
+//!     let buffer = file.alloc_io_buffer(256);
+//!     let buffer = file.read(0, buffer).await?;
+//!     println!("hostname: {}", String::from_utf8_lossy(&buffer));
+//!
+//!     // Same can be done without a file handle for other scenarios
+//!     // This even works outside of an active rivio executor in which case
+//!     // it falls back to a heap allocation transparently
+//!     let buffer = rivio::alloc_io_buffer(256);
+//!     # _ = buffer;
+//!
+//!     Ok(())
+//! }
+//! ```
+//!
+//! [`IoBuffer`](memory::io::IoBuffer)s implicitly use [`using_io_buffer_read`](memory::io::using_io_buffer_read)
+//! and [`using_io_buffer_write`](memory::io::using_io_buffer_write) when being used for reading and writing
+//! operations.
+//!
+//! ### Provided Buffer Groups
+//!
+//! For multishot receive operations, the kernel can select buffers from a
+//! pre-registered group rather than the application providing one per call.
+//! This amortises submission overhead across many completions:
+//!
+//! ```no_run
+//! use rivio::prelude::*;
+//!
+//! #[rivio::main]
+//! async fn main() -> rivio::Result<()> {
+//!     let executor = Executor::current().unwrap();
+//!
+//!     // Allocate a buffer group: 16 buffers of 4096 bytes each
+//!     let group = executor.provided_buffer_groups_mut().alloc_group(16 * 4096, 4096);
+//!
+//!     // Wait until the buffers are actually provided to the kernel
+//!     rivio::await_group_ready(&group).await;
+//!
+//!     // The group can now be used with multishot recv/read operations
+//!     // via `using_group(group)` as the buffer parameter.
+//!     // TODO: fill this example with real code
+//!     Ok(())
+//! }
+//! ```
+//!
+//! ## Timers
 //!
 //! The [`time`] module provides [`Timer`](time::Timer), a future that resolves
 //! after a given duration using `io_uring`'s `IORING_OP_TIMEOUT`:
@@ -218,9 +405,9 @@
 //! }
 //! ```
 //!
-//! # Per-Operation Timeouts
+//! ### Per-Operation Timeouts
 //!
-//! Any single-operation future supports `.timeout(duration)` to cancel it
+//! Any single-operation future supports [`timeout`](op_chain::ChainableOps::timeout) to cancel it
 //! if it doesn't complete in time. The timeout is enforced at the kernel level
 //! with zero userspace overhead:
 //!
@@ -242,7 +429,7 @@
 //! normally. If the timeout fires first, the future resolves with
 //! [`std::io::ErrorKind::TimedOut`].
 //!
-//! # Signal Handling
+//! ## Signal Handling
 //!
 //! The [`signal`] module provides async signal handling via `signalfd` and `io_uring`.
 //! Signals are consumed without traditional signal handlers:
@@ -262,31 +449,6 @@
 //!
 //! See [`signal::shutdown`] for a combined SIGINT + SIGTERM handler useful for
 //! graceful server shutdown.
-//!
-//! # Provided Buffer Groups
-//!
-//! For multishot receive operations, the kernel can select buffers from a
-//! pre-registered group rather than the application providing one per call.
-//! This amortises submission overhead across many completions:
-//!
-//! ```
-//! use rivio::prelude::*;
-//!
-//! #[rivio::main]
-//! async fn main() -> rivio::Result<()> {
-//!     let executor = Executor::current().unwrap();
-//!
-//!     // Allocate a buffer group: 16 buffers of 4096 bytes each
-//!     let group = executor.provided_buffer_groups_mut().alloc_group(16 * 4096, 4096);
-//!
-//!     // Wait until the buffers are actually provided to the kernel
-//!     rivio::await_group_ready(&group).await;
-//!
-//!     // The group can now be used with multishot recv/read operations
-//!     // via `using_group(group)` as the buffer parameter.
-//!     Ok(())
-//! }
-//! ```
 //!
 //! # Error Handling
 //!

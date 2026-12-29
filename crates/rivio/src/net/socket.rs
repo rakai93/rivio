@@ -1597,9 +1597,9 @@ pub struct AcceptManyStream<'a, A: AsSocketAddr> {
 }
 
 #[cfg(kernel_5_19)]
-impl<A: AsSocketAddr> AcceptManyStream<'_, A> {
+impl<'a, A: AsSocketAddr> AcceptManyStream<'a, A> {
     #[inline]
-    pub fn new(executor: Executor, fd: Fd<'_>, flags: AcceptFlags, local_addr: Option<A>) -> Self {
+    pub fn new(executor: Executor, fd: Fd<'a>, flags: AcceptFlags, local_addr: Option<A>) -> Self {
         // SAFETY: The lifetime 'a binds this stream to the FdSlot owner,
         // guaranteeing the fd outlives the operation.
         let fd = unsafe { fd.erase_lifetime() };

@@ -32,6 +32,7 @@ use std::mem::MaybeUninit;
 use rivio_uring::memory::{StableBuf, registered_slice::Registered};
 
 pub(crate) mod aligned;
+pub use aligned::Aligned;
 pub(crate) mod allocator;
 pub use allocator::{AllocatedChunk, Allocator};
 pub mod io;

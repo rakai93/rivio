@@ -24,7 +24,6 @@
 
 use std::future::Future;
 use std::num::NonZero;
-use std::sync::Arc;
 use std::thread;
 
 use error_stack::Report;
@@ -32,7 +31,7 @@ use error_stack::Report;
 use crate::executor::{Executor, ExecutorBuilder};
 use crate::{Error, Result};
 
-type BeforeHook = dyn Fn(&mut ExecutorBuilder) + Send + Sync;
+type BeforeHook = dyn Fn(&mut ExecutorBuilder) + Sync;
 
 /// Entry point for creating an executor pool.
 ///
@@ -101,7 +100,7 @@ impl ExecutorPool {
 #[must_use]
 pub struct ExecutorPoolBuilder {
     num_threads: usize,
-    before: Option<Arc<BeforeHook>>,
+    before: Option<Box<BeforeHook>>,
     thread_name: Option<String>,
     pin_to_cores: bool,
     shared_sqpoll: Option<rivio_uring::Sqpoll>,
@@ -141,11 +140,8 @@ impl ExecutorPoolBuilder {
     ///     .unwrap();
     /// ```
     #[inline]
-    pub fn before(
-        &mut self,
-        f: impl Fn(&mut ExecutorBuilder) + Send + Sync + 'static,
-    ) -> &mut Self {
-        self.before = Some(Arc::new(f));
+    pub fn before(&mut self, f: impl Fn(&mut ExecutorBuilder) + Sync + 'static) -> &mut Self {
+        self.before = Some(Box::new(f));
         self
     }
 
@@ -248,12 +244,12 @@ impl ExecutorPoolBuilder {
         // so the leader executor (and its ring fd) outlives all followers.
         let errors: Option<Report<[Error]>> = thread::scope(|scope| {
             let mut handles = Vec::with_capacity(num_threads - 1);
+            let before = &before;
+            let shared_sqpoll = &shared_sqpoll;
+            let f = &f;
 
             for index in 1..num_threads {
                 let thread_name = format!("{prefix}-{index}");
-                let before = &before;
-                let shared_sqpoll = &shared_sqpoll;
-                let f = &f;
 
                 let handle =
                     thread::Builder::new()

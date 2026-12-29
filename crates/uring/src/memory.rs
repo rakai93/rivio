@@ -32,22 +32,43 @@
 //!
 //! ```
 //! use std::mem::MaybeUninit;
+//! use rivio_uring::memory::{IntoStableRawSlice, StableRawSlice};
+//!
+//! fn use_as_stable_raw_slice(value: impl IntoStableRawSlice) {
+//!     let mut stable_raw_slice = value.into_stable_raw_slice();
+//!     let mut slice = stable_raw_slice.get_pinned_slice_mut();
+//!     let len = slice.len();
+//!     // SAFETY: We only write into the full memory slice, we never
+//!     // read potentially uninitialized bytes
+//!     let mut bytes = unsafe { slice.slice_mut(0..len) };
+//!     bytes.fill(0);
+//! }
+//!
+//! // The easiest way to get a stable raw slice is using `vec!` to allocate
+//! // some bytes.
+//! use_as_stable_raw_slice(vec![0u8; 64]);
+//!
+//! // The above variant initializes the memory with zeroes, which might be
+//! // unnecessary. Using `MaybeUninit` avoids this step which can be
+//! // significantly faster for larger allocations.
+//! use_as_stable_raw_slice(vec![MaybeUninit::<u8>::uninit(); 64]);
+//!
+//! // Under the hood, `Vec`s are anyways converted into boxed slices
+//! // because they are not grown anymore and do not reallocate anyways,
+//! // so `Box::new_uninit_slice` can be used directly to achieve the same.
+//! use_as_stable_raw_slice(Box::new_uninit_slice(64));
+//! ```
+//!
+//! ```
+//! use std::mem::MaybeUninit;
 //! use bytes::{Buf, BufMut};
 //! use rivio_uring::memory::{IntoStableRawSlice, cursor::Cursor};
 //!
-//! // The `IntoStableRawSlice` trait makes it easy to convert objects into their
-//! // stable representation. The line below converts a `Vec` into a boxed raw slice
-//! // so that the memory will no longer move because it cannot grow or shrink anymore.
-//! let slice = vec![0u8; 1024].into_stable_raw_slice();
+//! // `Cursor::new` takes any `impl IntoStableRawSlice`
+//! let mut cursor = Cursor::new(Box::new_uninit_slice(64));
 //!
-//! // The line above creates a `Vec` of initialized bytes but afterwards treats the
-//! // memory as raw, potentially uninitialized data. While this is convenient to write,
-//! // the following line skips the initialization step, making the raw memory slice creation faster:
-//! let slice = vec![MaybeUninit::uninit(); 1024].into_stable_raw_slice();
-//!
-//! // Now that we have some memory to work with, create a cursor to write and read data.
-//! let mut cursor = Cursor::new(slice);
 //! cursor.put(&b"foobar"[..]);
+//! assert_eq!(cursor, b"foobar");
 //! assert_eq!(cursor.as_ref(), b"foobar");
 //! assert_eq!(cursor.chunk(), b"foobar");
 //! ```

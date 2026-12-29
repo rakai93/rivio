@@ -562,14 +562,12 @@ impl<O> Future for TaskHandle<'_, O> {
                 .expect("`TaskHandle` polled after completion");
             Poll::Ready(output)
         } else {
-            let join_waker = self.task.join_waker_mut();
-            if replace_waker(join_waker.as_ref(), cx.waker()) {
+            if replace_waker(self.task.join_waker_mut(), cx.waker()) {
                 tracing::trace!(
                     joined_task = ?self.task_tracing_ptr,
                     current_waker = ?cx.waker().data(),
                     "Joining task handle, placing calling task's waker as join waker"
                 );
-                *join_waker = Some(cx.waker().clone());
             }
             Poll::Pending
         }
@@ -583,16 +581,18 @@ impl<O> FusedFuture for TaskHandle<'_, O> {
     }
 }
 
-/// Returns `true` if `existing` should be replaced by `new`.
+/// Returns `true` if `existing` was replaced by `new`.
 ///
 /// Replacement is needed when no waker is stored yet, or when the stored waker would not wake
 /// the same task as `new`.
 #[inline]
-fn replace_waker(existing: Option<&Waker>, new: &Waker) -> bool {
-    if let Some(existing) = existing {
-        !existing.will_wake(new)
-    } else {
+fn replace_waker(existing: &mut Option<Waker>, new: &Waker) -> bool {
+    let should_replace = existing.as_ref().is_none_or(|waker| !waker.will_wake(new));
+    if should_replace {
+        *existing = Some(new.clone());
         true
+    } else {
+        false
     }
 }
 

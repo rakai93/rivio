@@ -66,6 +66,10 @@ impl Aligned {
     /// Allocates a new buffer using the given layout.
     ///
     /// This allows users to specify size and alignment of the resulting buffer.
+    ///
+    /// # Panics
+    ///
+    /// This function panics if the layout size is zero.
     pub fn new(layout: Layout) -> Self {
         assert!(layout.size() > 0);
         // SAFETY: layout size is larger than zero
@@ -79,6 +83,10 @@ impl Aligned {
     }
 
     /// Allocates a new buffer using the given size and the system's page size as alignment.
+    ///
+    /// # Errors
+    ///
+    /// This function returns an error if the layout could not be computed.
     pub fn new_page_aligned(size: usize) -> Result<Self, LayoutError> {
         // No need to cache the value, `page_size` already does
         let align = page_size::get();

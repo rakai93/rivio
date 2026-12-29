@@ -38,7 +38,6 @@
 //! Use [`TaskSet::cancel_all`] to cancel remaining tasks while keeping
 //! already-completed results available for collection.
 
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
@@ -46,6 +45,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::stream::Stream;
+use rivio_uring::utils::MutCell;
 
 use crate::executor::TaskHandle;
 
@@ -62,17 +62,17 @@ struct Inner<T> {
 /// A set of spawned local tasks whose results are returned in completion order.
 ///
 /// Tasks are spawned with [`TaskSet::spawn`] and their results collected via
-/// [`StreamExt::next`](futures_util::StreamExt::next). Results become available
-/// in the order tasks finish, not the order they were spawned.
+/// [`Stream::poll_next`]. Results become available in the order tasks finish,
+/// not the order they were spawned.
 ///
 /// Dropping the `TaskSet` cancels all tasks that have not yet completed.
 ///
 /// # Examples
 ///
 /// ```
+/// use futures_util::StreamExt;
 /// use rivio::prelude::*;
 /// use rivio::task_set::TaskSet;
-/// use futures_util::StreamExt;
 ///
 /// # fn main() -> rivio::Result<()> {
 /// let executor = Executor::new()?;
@@ -91,7 +91,7 @@ struct Inner<T> {
 /// ```
 #[must_use]
 pub struct TaskSet<T: 'static> {
-    inner: Rc<RefCell<Inner<T>>>,
+    inner: Rc<MutCell<Inner<T>>>,
     /// Task handles kept alive for cancellation on drop.
     handles: Vec<TaskHandle<'static, ()>>,
 }
@@ -100,7 +100,7 @@ impl<T: 'static> TaskSet<T> {
     /// Creates an empty `TaskSet`.
     pub fn new() -> Self {
         Self {
-            inner: Rc::new(RefCell::new(Inner {
+            inner: Rc::new(MutCell::new(Inner {
                 results: VecDeque::new(),
                 waker: None,
                 active_count: 0,
@@ -111,7 +111,7 @@ impl<T: 'static> TaskSet<T> {
 
     /// Spawns a future into the set.
     ///
-    /// The future runs as a background task on the current executor. Its result
+    /// The future runs as a task on the current executor. Its result
     /// will be available via [`StreamExt::next`](futures_util::StreamExt::next)
     /// once it completes.
     ///
@@ -126,7 +126,7 @@ impl<T: 'static> TaskSet<T> {
             let result = future.await;
             let mut shared = inner.borrow_mut();
             shared.results.push_back(result);
-            shared.active_count -= 1;
+            shared.active_count = shared.active_count.saturating_sub(1);
             if let Some(waker) = shared.waker.take() {
                 waker.wake();
             }
@@ -163,7 +163,7 @@ impl<T: 'static> TaskSet<T> {
     /// This includes both tasks that are still running and tasks whose results
     /// have been completed but not yet collected.
     pub fn len(&self) -> usize {
-        let inner = self.inner.borrow();
+        let inner = self.inner.borrow_mut();
         inner.active_count + inner.results.len()
     }
 

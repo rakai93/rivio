@@ -500,18 +500,7 @@ impl Executor {
     /// Creates a task queue with the given configuration.
     ///
     /// Tasks spawned into the returned [`TaskQueue`] are scheduled according to
-    /// the queue's share weight. The group scheduler is activated lazily on the
-    /// next [`block_on`](Self::block_on) call.
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// # use rivio::executor::{Executor, TaskQueueConfig};
-    /// let executor = Executor::new().unwrap();
-    /// let background = executor.create_task_queue(
-    ///     TaskQueueConfig::new("background").shares(100)
-    /// );
-    /// ```
+    /// the queue's share weight.
     #[allow(clippy::cast_possible_truncation)] // number of queues never exceeds u16::MAX
     pub fn create_task_queue(&self, config: TaskQueueConfig) -> TaskQueue {
         let mut queues = self.shared.task_queues.borrow_mut();
@@ -736,7 +725,7 @@ impl Executor {
             // more appear. This matches the old semantics where spawned tasks
             // are polled before the spawning task is re-polled.
             loop {
-                // Late group activation: if spawn_background() added a queue
+                // Late group activation: if spawn_background() or some task added a queue
                 // config while inside block_on, activate groups now.
                 if self.shared.queues_dirty.get() {
                     self.shared.queues_dirty.set(false);

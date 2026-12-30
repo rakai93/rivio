@@ -47,7 +47,7 @@ use std::task::{Context, Poll, Waker};
 use futures_util::stream::Stream;
 use rivio_uring::utils::MutCell;
 
-use crate::executor::TaskHandle;
+use crate::executor::{TaskHandle, TaskQueue};
 
 /// Shared state between the [`TaskSet`] and its spawned wrapper futures.
 struct Inner<T> {
@@ -91,6 +91,7 @@ struct Inner<T> {
 /// ```
 #[must_use]
 pub struct TaskSet<T: 'static> {
+    task_queue: Option<TaskQueue>,
     inner: Rc<MutCell<Inner<T>>>,
     /// Task handles kept alive for cancellation on drop.
     handles: Vec<TaskHandle<'static, ()>>,
@@ -100,12 +101,52 @@ impl<T: 'static> TaskSet<T> {
     /// Creates an empty `TaskSet`.
     pub fn new() -> Self {
         Self {
+            task_queue: None,
             inner: Rc::new(MutCell::new(Inner {
                 results: VecDeque::new(),
                 waker: None,
                 active_count: 0,
             })),
             handles: Vec::new(),
+        }
+    }
+
+    /// Creates an empty `TaskSet` with a pre-allocated capacity.
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            task_queue: None,
+            inner: Rc::new(MutCell::new(Inner {
+                results: VecDeque::with_capacity(capacity),
+                waker: None,
+                active_count: 0,
+            })),
+            handles: Vec::with_capacity(capacity),
+        }
+    }
+
+    /// Creates an empty `TaskSet` that spawns tasks into a task queue.
+    pub fn new_in(task_queue: TaskQueue) -> Self {
+        Self {
+            task_queue: Some(task_queue),
+            inner: Rc::new(MutCell::new(Inner {
+                results: VecDeque::new(),
+                waker: None,
+                active_count: 0,
+            })),
+            handles: Vec::new(),
+        }
+    }
+
+    /// Creates an empty `TaskSet` with a pre-allocated capacity that spawns tasks into a task queue.
+    pub fn with_capacity_in(capacity: usize, task_queue: TaskQueue) -> Self {
+        Self {
+            task_queue: Some(task_queue),
+            inner: Rc::new(MutCell::new(Inner {
+                results: VecDeque::with_capacity(capacity),
+                waker: None,
+                active_count: 0,
+            })),
+            handles: Vec::with_capacity(capacity),
         }
     }
 
@@ -119,18 +160,16 @@ impl<T: 'static> TaskSet<T> {
     ///
     /// Panics if called outside of an executor.
     pub fn spawn(&mut self, future: impl Future<Output = T> + 'static) {
-        let inner = Rc::clone(&self.inner);
+        let inner = self.inner.clone();
         inner.borrow_mut().active_count += 1;
 
-        let handle = crate::spawn(async move {
-            let result = future.await;
-            let mut shared = inner.borrow_mut();
-            shared.results.push_back(result);
-            shared.active_count = shared.active_count.saturating_sub(1);
-            if let Some(waker) = shared.waker.take() {
-                waker.wake();
-            }
-        });
+        let future = future_wrapper(future, inner);
+
+        let handle = if let Some(task_queue) = self.task_queue.as_ref() {
+            task_queue.spawn(future)
+        } else {
+            crate::spawn(future)
+        };
 
         self.handles.push(handle);
     }
@@ -173,9 +212,57 @@ impl<T: 'static> TaskSet<T> {
     }
 }
 
+/// Wrapper around a future used by [`TaskSet::spawn`] and [`TaskSet<T>::from_iter`].
+async fn future_wrapper<T>(f: impl Future<Output = T>, inner: Rc<MutCell<Inner<T>>>) {
+    let result = f.await;
+    let mut shared = inner.borrow_mut();
+    shared.results.push_back(result);
+    shared.active_count = shared.active_count.saturating_sub(1);
+    if let Some(waker) = shared.waker.take() {
+        waker.wake();
+    }
+}
+
 impl<T: 'static> Default for TaskSet<T> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Creates a new [`TaskSet`] from an iterator of futures.
+///
+/// If you already have such an iterator, collecting it into a [`TaskSet`] via
+/// [`Iterator::collect`] is more efficient than [`TaskSet::spawn`]ing them one by one.
+///
+/// The limitation of this implementation is that all futures must be exactly the same
+/// type. Futures of different types can still be spawned into the [`TaskSet`] afterwards.
+impl<F, T> FromIterator<F> for TaskSet<T>
+where
+    F: Future<Output = T> + 'static,
+{
+    fn from_iter<I: IntoIterator<Item = F>>(iter: I) -> Self {
+        let inner = Rc::new(MutCell::new(Inner {
+            results: VecDeque::new(),
+            waker: None,
+            active_count: 0,
+        }));
+
+        let handles = iter
+            .into_iter()
+            .map(|f| crate::spawn(future_wrapper(f, inner.clone())))
+            .collect::<Vec<_>>();
+
+        {
+            let mut inner = inner.borrow_mut();
+            inner.results.reserve(handles.len());
+            inner.active_count = handles.len();
+        }
+
+        Self {
+            task_queue: None,
+            inner,
+            handles,
+        }
     }
 }
 
@@ -212,6 +299,7 @@ mod tests {
 
     use futures_util::StreamExt;
 
+    use crate::executor::{OnExit, TaskQueueConfig};
     use crate::utils::tests::make_executor;
 
     use super::*;
@@ -246,6 +334,29 @@ mod tests {
     }
 
     #[test_log::test]
+    fn test_spawn_in_task_queue() {
+        let executor = make_executor();
+        let task_queue =
+            executor.create_task_queue(TaskQueueConfig::new("test").on_exit(OnExit::Cancel));
+        let mut set = TaskSet::new_in(task_queue);
+
+        let called = Rc::new(Cell::new(false));
+        let called_clone = called.clone();
+        executor
+            .block_on(async move {
+                set.spawn(async move {
+                    called_clone.set(true);
+                });
+            })
+            .unwrap();
+
+        assert!(
+            !called.get(),
+            "task should be cancelled on exit as per task queue config"
+        );
+    }
+
+    #[test_log::test]
     fn test_spawn_multiple_collect_all() {
         let executor = make_executor();
         executor
@@ -262,6 +373,20 @@ mod tests {
 
                 results.sort_unstable();
                 assert_eq!(results, vec![1, 2, 3], "should collect all spawned results");
+            })
+            .unwrap();
+    }
+
+    #[test_log::test]
+    fn test_from_iterator() {
+        let executor = make_executor();
+        executor
+            .block_on(async {
+                let iter = (0..10).map(|i| async move { i * 2 });
+                let task_set: TaskSet<_> = iter.collect();
+                let mut results: Vec<_> = task_set.collect().await;
+                results.sort_unstable();
+                assert_eq!(results, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]);
             })
             .unwrap();
     }

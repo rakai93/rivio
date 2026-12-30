@@ -24,6 +24,7 @@
 
 use std::future::Future;
 use std::num::NonZero;
+use std::panic::AssertUnwindSafe;
 use std::thread;
 
 use error_stack::Report;
@@ -205,10 +206,11 @@ impl ExecutorPoolBuilder {
     ///     })
     ///     .unwrap();
     /// ```
-    pub fn run<F, Fut>(&mut self, f: F) -> std::result::Result<(), Report<[Error]>>
+    pub fn run<F, Fut, R>(&mut self, f: F) -> std::result::Result<(), Report<[Error]>>
     where
         F: Fn(usize) -> Fut + Sync,
-        Fut: Future<Output = ()>,
+        Fut: Future<Output = R>,
+        R: RunPoolReturnType,
     {
         let num_threads = self.num_threads;
         let prefix = self
@@ -282,16 +284,18 @@ impl ExecutorPoolBuilder {
             }
 
             // Run leader on calling thread.
-            let leader_result = executor.block_on(f(0));
+            let leader_result =
+                std::panic::catch_unwind(AssertUnwindSafe(|| executor.block_on(f(0))));
 
             // Collect results from followers (scope joins them on exit).
-            let results =
-                std::iter::once(leader_result).chain(handles.into_iter().map(|h| match h.join() {
-                    Ok(result) => result,
+            let results = std::iter::once(leader_result)
+                .chain(handles.into_iter().map(std::thread::ScopedJoinHandle::join))
+                .map(|result| match result {
+                    Ok(result) => result.and_then(R::into_rivio_result),
                     Err(panic_payload) => Err(Report::new(Error::ThreadPanicked(
                         std::sync::Mutex::new(Some(panic_payload)),
                     ))),
-                }));
+                });
 
             results.filter_map(Result::err).collect()
         });
@@ -300,6 +304,32 @@ impl ExecutorPoolBuilder {
             Some(report) => Err(report),
             None => Ok(()),
         }
+    }
+}
+
+/// Trait restricting types that can be used as return types futures passed to [`ExecutorPoolBuilder::run`].
+///
+/// This trait is by default only implemented for the unit type, the never type and [`crate::Result<()>`].
+pub trait RunPoolReturnType: Send {
+    /// Convert this type into a [`rivio::Result<()>`](crate::Result<()>).
+    fn into_rivio_result(self) -> crate::Result<()>;
+}
+
+impl RunPoolReturnType for () {
+    fn into_rivio_result(self) -> crate::Result<()> {
+        Ok(())
+    }
+}
+
+impl RunPoolReturnType for ! {
+    fn into_rivio_result(self) -> crate::Result<()> {
+        unreachable!()
+    }
+}
+
+impl RunPoolReturnType for crate::Result<()> {
+    fn into_rivio_result(self) -> crate::Result<()> {
+        self
     }
 }
 
@@ -327,6 +357,14 @@ fn pin_to_core(core: usize) {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        collections::HashSet,
+        sync::{
+            Arc, Mutex,
+            atomic::{AtomicBool, Ordering},
+        },
+    };
+
     use super::*;
 
     #[test_log::test]
@@ -350,9 +388,85 @@ mod tests {
 
     #[test_log::test]
     fn test_pool_zero_threads() {
+        let started = Arc::new(AtomicBool::new(false));
         ExecutorPool::builder()
             .num_threads(0)
-            .run(|_| async {})
+            .run(|_| {
+                let started = started.clone();
+                async move {
+                    started.store(true, Ordering::Relaxed);
+                }
+            })
             .unwrap();
+
+        assert!(!started.load(Ordering::Relaxed));
+    }
+
+    #[test_log::test]
+    fn test_different_threads() {
+        let indices = Arc::new(Mutex::new((HashSet::new(), HashSet::new())));
+        ExecutorPool::builder()
+            .num_threads(2)
+            .run(|index| {
+                let indices = indices.clone();
+                async move {
+                    let mut indices = indices.lock().unwrap();
+                    indices.0.insert(index);
+                    indices.1.insert(std::thread::current().id());
+                }
+            })
+            .unwrap();
+
+        let indices = indices.lock().unwrap();
+        assert_eq!(indices.0.len(), 2);
+        assert_eq!(indices.1.len(), 2);
+    }
+
+    #[test_log::test]
+    fn test_leader_panics() {
+        let report = ExecutorPool::builder()
+            .num_threads(1)
+            .run(|_| async move {
+                panic!("wupsi");
+            })
+            .expect_err("expect run to fail");
+
+        let mut contexts = report.current_contexts();
+        let first = contexts.next().expect("expected first error");
+        assert!(
+            matches!(first, Error::ThreadPanicked(_)),
+            "expected panic, got {first:?}"
+        );
+        assert_eq!(contexts.next(), None);
+    }
+
+    #[test_log::test]
+    fn test_collect_errors() {
+        let report = ExecutorPool::builder()
+            .num_threads(2)
+            .run(|index| async move {
+                match index {
+                    0 => Err(Report::new(Error::IO)),
+                    1 => panic!("wupsi"),
+                    _ => unreachable!("shouldn't happen"),
+                }
+            })
+            .expect_err("run should propagate errors");
+
+        // `current_contexts` does not guarantee order, so sort to be stable
+        let mut contexts = report.current_contexts().collect::<Vec<_>>();
+        assert_eq!(contexts.len(), 2);
+        contexts.sort_unstable();
+
+        let first = contexts[0];
+        assert!(
+            matches!(first, Error::IO),
+            "expected I/O error, got {first:?}"
+        );
+        let second = contexts[1];
+        assert!(
+            matches!(second, Error::ThreadPanicked(_)),
+            "expected panic, got {second:?}"
+        );
     }
 }

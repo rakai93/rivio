@@ -633,6 +633,21 @@ impl Error {
         }
         this.downcast_ref()
     }
+
+    fn discriminant(&self) -> u8 {
+        match self {
+            Error::Enter => 0,
+            Error::IO => 1,
+            Error::Unaligned => 2,
+            Error::InvalidWrite => 3,
+            Error::WriteZero => 4,
+            Error::UnexpectedEof => 5,
+            Error::InvalidUtf8 => 6,
+            Error::OperationNotSupported(_) => 7,
+            Error::ThreadPanicked(_) => 8,
+            Error::Other(_) => 9,
+        }
+    }
 }
 
 impl PartialEq for Error {
@@ -642,8 +657,23 @@ impl PartialEq for Error {
             (Self::Other(_) | Self::ThreadPanicked(_), _)
             | (_, Self::Other(_) | Self::ThreadPanicked(_)) => false,
             // This is the default impl for enumerations
-            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
+            _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
+    }
+}
+
+impl Eq for Error {}
+
+impl PartialOrd for Error {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Error {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // TODO: order by std::mem::discriminant(self) once stable
+        self.discriminant().cmp(&other.discriminant())
     }
 }
 

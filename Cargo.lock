@@ -121,7 +121,7 @@ dependencies = [
  "nom",
  "num-traits",
  "rusticata-macros",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "time",
 ]
 
@@ -223,7 +223,7 @@ dependencies = [
  "regex",
  "rustc-hash",
  "shlex",
- "syn 3.0.15",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -399,7 +399,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
 dependencies = [
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
 ]
 
 [[package]]
@@ -1603,7 +1603,7 @@ dependencies = [
  "talc",
  "tempfile",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1621,7 +1621,7 @@ dependencies = [
  "pin-project",
  "rivio",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
 ]
 
 [[package]]
@@ -1634,7 +1634,7 @@ dependencies = [
  "rivio",
  "simple-dns",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "tracing",
 ]
 
@@ -1680,7 +1680,7 @@ dependencies = [
  "static_assertions",
  "tempfile",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "tracing",
  "tracing-subscriber",
  "webpki-roots",
@@ -1708,7 +1708,7 @@ dependencies = [
  "rivio-kernel-cfg",
  "rustls",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "tracing",
 ]
 
@@ -1755,7 +1755,7 @@ dependencies = [
  "pin-project",
  "rivio",
  "test-log",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "tracing",
  "tracing-subscriber",
 ]
@@ -2199,11 +2199,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.27"
+version = "2.0.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
+checksum = "57fbff919f794f6ba95147b59dae8081ef492bc1074df2c8b37ce353e448a76c"
 dependencies = [
- "thiserror-impl 2.0.27",
+ "thiserror-impl 2.0.31",
 ]
 
 [[package]]
@@ -2219,9 +2219,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.27"
+version = "2.0.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
+checksum = "297f3dfdf5dc109245ee931890ac18b1c6f7402c64f9d30f011c9130f85afe1e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2666,7 +2666,7 @@ dependencies = [
  "nom",
  "oid-registry",
  "rusticata-macros",
- "thiserror 2.0.27",
+ "thiserror 2.0.31",
  "time",
 ]
 

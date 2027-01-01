@@ -471,10 +471,8 @@ compile_error!(
 use std::task::Poll;
 
 use error_stack::Report;
-pub use futures_util::join;
-pub use futures_util::select;
-pub use futures_util::select_biased;
-pub use futures_util::try_join;
+#[doc(no_inline)]
+pub use futures_util::{join, select, select_biased, try_join};
 pub use rivio_uring as uring;
 
 #[cfg(feature = "macros")]
